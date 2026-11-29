@@ -37,6 +37,7 @@ in
       imports = [ self.nixosModules.t3code-os ];
 
       virtualisation.memorySize = 3072;
+      users.users.alice.packages = [ pkgs.cowsay ];
       networking.firewall.allowedTCPPorts = [ 443 ];
 
       services.t3code-os = {
@@ -92,6 +93,11 @@ in
             pid = server.succeed(f"systemctl --user -M {user}@ show -P MainPID t3code-{user}.service").strip()
             assert server.succeed(f"stat -c %U /proc/{pid}").strip() == user
             server.succeed(f"tr '\\0' '\\n' < /proc/{pid}/environ | grep -qx T3OS_TEST_USER={user}")
+
+    with subtest("agents find the user's and the system's packages"):
+        pid = server.succeed("systemctl --user -M alice@ show -P MainPID t3code-alice.service").strip()
+        server.succeed(f"tr '\\0' '\\n' < /proc/{pid}/environ > /tmp/alice-env")
+        server.succeed("runuser -u alice -- env -i $(cat /tmp/alice-env) sh -c 'command -v cowsay && command -v sudo && command -v ls'")
 
     with subtest("a project's direnv environment keeps the server's PATH"):
         pid = server.succeed("systemctl --user -M alice@ show -P MainPID t3code-alice.service").strip()
