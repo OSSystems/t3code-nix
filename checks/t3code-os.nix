@@ -19,6 +19,15 @@ let
     alice = 40001;
     bob = 40002;
   };
+
+  # T3 Code's Node server gives direnv a socket as stdin, which makes the bash it runs read
+  # /etc/bashrc.
+  direnvProbe = pkgs.writeScript "direnv-probe" ''
+    #!${lib.getExe pkgs.dash}
+    cd /home/alice/envrc
+    exec runuser -u alice -- env -i $(cat /tmp/service-env) ${lib.getExe pkgs.dash} -c \
+      "${lib.getExe pkgs.direnv} allow . && ${lib.getExe pkgs.direnv} exec . ${lib.getExe pkgs.dash} -c 'command -v hello' > /tmp/probe.out"
+  '';
 in
 {
   name = "t3code-os";
@@ -41,6 +50,7 @@ in
         users = lib.mapAttrs (name: port: {
           inherit port;
           environment.T3OS_TEST_USER = name;
+          extraPackages = [ pkgs.hello ];
         }) users;
       };
     };
@@ -82,6 +92,13 @@ in
             pid = server.succeed(f"systemctl --user -M {user}@ show -P MainPID t3code-{user}.service").strip()
             assert server.succeed(f"stat -c %U /proc/{pid}").strip() == user
             server.succeed(f"tr '\\0' '\\n' < /proc/{pid}/environ | grep -qx T3OS_TEST_USER={user}")
+
+    with subtest("a project's direnv environment keeps the server's PATH"):
+        pid = server.succeed("systemctl --user -M alice@ show -P MainPID t3code-alice.service").strip()
+        server.succeed(f"tr '\\0' '\\n' < /proc/{pid}/environ > /tmp/service-env")
+        server.succeed("runuser -u alice -- sh -c 'mkdir ~/envrc && echo export FOO=1 > ~/envrc/.envrc'")
+        server.succeed("${lib.getExe pkgs.socat} -u /dev/null EXEC:${direnvProbe}")
+        server.succeed("grep -q /bin/hello /tmp/probe.out")
 
     with subtest("agents run in scopes of the user's systemd manager"):
         server.succeed("runuser -u alice -- mkdir /home/alice/project")

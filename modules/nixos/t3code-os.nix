@@ -201,6 +201,10 @@ in
         ++ u.extraPackages;
         environment = {
           T3CODE_HOME = "${u.home}/.t3";
+          # Agents start with the project's direnv environment. The server gives direnv a
+          # socket as stdin, so the bash it runs reads /etc/bashrc, which sources
+          # /etc/set-environment unless this is set and replaces PATH with the system default.
+          __NIXOS_SET_ENVIRONMENT_DONE = "1";
         }
         // u.environment;
         serviceConfig = {
