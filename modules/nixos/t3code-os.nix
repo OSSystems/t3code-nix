@@ -198,7 +198,14 @@ in
           pkgs.git
         ]
         ++ cfg.extraPackages
-        ++ u.extraPackages;
+        ++ u.extraPackages
+        # What a login shell has: setuid wrappers, the user's packages (such as Home Manager's
+        # with useUserPackages), and the system's.
+        ++ [
+          "/run/wrappers"
+          "/etc/profiles/per-user/${name}"
+          "/run/current-system/sw"
+        ];
         environment = {
           T3CODE_HOME = "${u.home}/.t3";
           # Agents start with the project's direnv environment. The server gives direnv a
