@@ -1,7 +1,7 @@
-From 62542a2589395762a84f76440ae9a8d3efa2e09a Mon Sep 17 00:00:00 2001
+From b6be121dacb17efdbaacbea9bf6b50b847404c6e Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.com.br>
 Date: Sun, 15 Nov 2026 03:24:14 -0300
-Subject: [PATCH 13/14] feat: choose the flake dev shell a project's direnv
+Subject: [PATCH 13/15] feat: choose the flake dev shell a project's direnv
  environment loads
 
 Flakes often define several dev shells, and the one a project's .envrc names is not always the one
@@ -14,6 +14,7 @@ deletes the other profiles beside the one it writes, which would evict the termi
 thread details panel shows the shell, and a changed choice reloads the environment on the next
 message.
 ---
+ ...SettingsServerControlsRouteScreen.test.tsx |   4 +
  .../SettingsServerControlsRouteScreen.tsx     |  41 ++++-
  apps/mobile/src/i18n/translations/de.json     |   5 +-
  apps/mobile/src/i18n/translations/en.json     |   5 +-
@@ -55,8 +56,23 @@ message.
  packages/contracts/src/projectEnvironment.ts  |  15 ++
  packages/contracts/src/rpc.ts                 |   9 +
  packages/contracts/src/settings.ts            |   8 +
- 41 files changed, 573 insertions(+), 44 deletions(-)
+ 42 files changed, 577 insertions(+), 44 deletions(-)
 
+diff --git a/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.test.tsx b/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.test.tsx
+index 5c07345dce..b24b6a103e 100644
+--- a/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.test.tsx
++++ b/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.test.tsx
+@@ -61,6 +61,10 @@ vi.mock("../../state/session", () => ({
+     ),
+ }));
+ vi.mock("../../state/server", () => ({ serverEnvironment: { updateSettings: {} } }));
++vi.mock("../../state/projectEnvironment", () => ({
++  projectEnvironment: { devShellsAtom: () => ({}) },
++}));
++vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
+ vi.mock("../../state/environments", () => ({ useEnvironments: () => ({ environments: [] }) }));
+ vi.mock("../../state/use-atom-command", () => ({
+   useAtomCommand: () => mocks.updateSettings,
 diff --git a/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx
 index d0166a266b..abd1d08e3d 100644
 --- a/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx
@@ -145,10 +161,10 @@ index d0166a266b..abd1d08e3d 100644
                    key={targetsKey}
                    mode={uniform("branchNamingMode")}
 diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
-index 96f4a65582..f0f22c03e2 100644
+index ddec5a1af9..d1a5119acb 100644
 --- a/apps/mobile/src/i18n/translations/de.json
 +++ b/apps/mobile/src/i18n/translations/de.json
-@@ -3770,9 +3770,12 @@
+@@ -3778,9 +3778,12 @@
    "1c97d5a78ca1fdb6": "Worktree-Submodule",
    "45ed5c748cf9280f": "direnv environment",
    "f186d4f1f24efc34": "Load direnv environment",
@@ -163,10 +179,10 @@ index 96f4a65582..f0f22c03e2 100644
    "e48e93f44d89ea86": "Updates",
    "5a3a2f227353f1d9": "Anbieter-Updates prüfen",
 diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
-index 56753aea4c..66f8cda396 100644
+index 6e3bd78d4e..3d09ee2043 100644
 --- a/apps/mobile/src/i18n/translations/en.json
 +++ b/apps/mobile/src/i18n/translations/en.json
-@@ -3772,9 +3772,12 @@
+@@ -3780,9 +3780,12 @@
    "1c97d5a78ca1fdb6": "Worktree submodules",
    "45ed5c748cf9280f": "direnv environment",
    "f186d4f1f24efc34": "Load direnv environment",
@@ -181,10 +197,10 @@ index 56753aea4c..66f8cda396 100644
    "e48e93f44d89ea86": "Updates",
    "5a3a2f227353f1d9": "Check provider updates",
 diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
-index 6c93819e91..f67aec35d2 100644
+index 333f725d2d..9ebea6243b 100644
 --- a/apps/mobile/src/i18n/translations/es.json
 +++ b/apps/mobile/src/i18n/translations/es.json
-@@ -3765,9 +3765,12 @@
+@@ -3773,9 +3773,12 @@
    "1c97d5a78ca1fdb6": "Submódulos de worktrees",
    "45ed5c748cf9280f": "direnv environment",
    "f186d4f1f24efc34": "Load direnv environment",
@@ -199,10 +215,10 @@ index 6c93819e91..f67aec35d2 100644
    "e48e93f44d89ea86": "Actualizaciones",
    "5a3a2f227353f1d9": "Buscar actualizaciones de proveedores",
 diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
-index 36c2b42be9..8016c37a51 100644
+index 943457b800..c0e08f6c73 100644
 --- a/apps/mobile/src/i18n/translations/fr.json
 +++ b/apps/mobile/src/i18n/translations/fr.json
-@@ -3765,9 +3765,12 @@
+@@ -3773,9 +3773,12 @@
    "1c97d5a78ca1fdb6": "Sous-modules des worktrees",
    "45ed5c748cf9280f": "direnv environment",
    "f186d4f1f24efc34": "Load direnv environment",
@@ -217,10 +233,10 @@ index 36c2b42be9..8016c37a51 100644
    "e48e93f44d89ea86": "Mises à jour",
    "5a3a2f227353f1d9": "Vérifier les mises à jour des fournisseurs",
 diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
-index c53a7a760e..277c5b09a3 100644
+index 3b58c6d87d..34dcf01f2b 100644
 --- a/apps/mobile/src/i18n/translations/ja.json
 +++ b/apps/mobile/src/i18n/translations/ja.json
-@@ -3761,9 +3761,12 @@
+@@ -3769,9 +3769,12 @@
    "1c97d5a78ca1fdb6": "ワークツリーのサブモジュール",
    "45ed5c748cf9280f": "direnv environment",
    "f186d4f1f24efc34": "Load direnv environment",
@@ -235,10 +251,10 @@ index c53a7a760e..277c5b09a3 100644
    "e48e93f44d89ea86": "更新",
    "5a3a2f227353f1d9": "プロバイダーの更新を確認",
 diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
-index 70cda0ad88..a115b74f7f 100644
+index f2a5abb08f..e37f09d3c0 100644
 --- a/apps/mobile/src/i18n/translations/ko.json
 +++ b/apps/mobile/src/i18n/translations/ko.json
-@@ -3765,9 +3765,12 @@
+@@ -3773,9 +3773,12 @@
    "1c97d5a78ca1fdb6": "워크트리 하위 모듈",
    "45ed5c748cf9280f": "direnv environment",
    "f186d4f1f24efc34": "Load direnv environment",
@@ -253,10 +269,10 @@ index 70cda0ad88..a115b74f7f 100644
    "e48e93f44d89ea86": "업데이트",
    "5a3a2f227353f1d9": "제공자 업데이트 확인",
 diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
-index 0840233815..a36a14010d 100644
+index 680797cf2a..09657b4aed 100644
 --- a/apps/mobile/src/i18n/translations/pt-BR.json
 +++ b/apps/mobile/src/i18n/translations/pt-BR.json
-@@ -3765,9 +3765,12 @@
+@@ -3773,9 +3773,12 @@
    "1c97d5a78ca1fdb6": "Submódulos do worktree",
    "45ed5c748cf9280f": "direnv environment",
    "f186d4f1f24efc34": "Load direnv environment",
@@ -271,10 +287,10 @@ index 0840233815..a36a14010d 100644
    "e48e93f44d89ea86": "Atualizações",
    "5a3a2f227353f1d9": "Verificar atualizações dos provedores",
 diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
-index 9b1ffbf879..6d31c275ea 100644
+index b35e63ca42..edeef9cb42 100644
 --- a/apps/mobile/src/i18n/translations/ru.json
 +++ b/apps/mobile/src/i18n/translations/ru.json
-@@ -3819,9 +3819,12 @@
+@@ -3827,9 +3827,12 @@
    "1c97d5a78ca1fdb6": "Подмодули рабочих деревьев",
    "45ed5c748cf9280f": "direnv environment",
    "f186d4f1f24efc34": "Load direnv environment",
@@ -289,10 +305,10 @@ index 9b1ffbf879..6d31c275ea 100644
    "e48e93f44d89ea86": "Обновления",
    "5a3a2f227353f1d9": "Проверять обновления провайдеров",
 diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
-index 1d3d7102c9..02125eab5c 100644
+index 79e9821ae2..ec28768518 100644
 --- a/apps/mobile/src/i18n/translations/sv.json
 +++ b/apps/mobile/src/i18n/translations/sv.json
-@@ -3771,9 +3771,12 @@
+@@ -3779,9 +3779,12 @@
    "1c97d5a78ca1fdb6": "Worktree-submoduler",
    "45ed5c748cf9280f": "direnv environment",
    "f186d4f1f24efc34": "Load direnv environment",
@@ -307,10 +323,10 @@ index 1d3d7102c9..02125eab5c 100644
    "e48e93f44d89ea86": "Uppdateringar",
    "5a3a2f227353f1d9": "Sök efter leverantörsuppdateringar",
 diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
-index 87dfac06cc..614585e4be 100644
+index f8484820c6..23a17174e0 100644
 --- a/apps/mobile/src/i18n/translations/zh.json
 +++ b/apps/mobile/src/i18n/translations/zh.json
-@@ -3767,9 +3767,12 @@
+@@ -3775,9 +3775,12 @@
    "1c97d5a78ca1fdb6": "工作树子模块",
    "45ed5c748cf9280f": "direnv environment",
    "f186d4f1f24efc34": "Load direnv environment",
@@ -337,10 +353,10 @@ index 5c3ad27ae0..afa94a0333 100644
          run?.runId,
          run?.status,
 diff --git a/apps/server/src/auth/RpcAuthorization.ts b/apps/server/src/auth/RpcAuthorization.ts
-index 9e22823006..9b58854058 100644
+index a9b17fbcfc..bef0a62422 100644
 --- a/apps/server/src/auth/RpcAuthorization.ts
 +++ b/apps/server/src/auth/RpcAuthorization.ts
-@@ -210,6 +210,7 @@ export const RPC_REQUIRED_SCOPES = {
+@@ -212,6 +212,7 @@ export const RPC_REQUIRED_SCOPES = {
    [WS_METHODS.subscribeWorktreeSetup]: AuthOrchestrationReadScope,
    [WS_METHODS.worktreeSetupCancel]: AuthOrchestrationOperateScope,
    [WS_METHODS.projectEnvironmentStatus]: AuthOrchestrationReadScope,
@@ -349,10 +365,10 @@ index 9e22823006..9b58854058 100644
    [WS_METHODS.subscribeResourceTelemetry]: AuthDiagnosticsReadScope,
    [WS_METHODS.vcsRefreshStatus]: AuthOrchestrationReadScope,
 diff --git a/apps/server/src/observability/RpcInstrumentation.ts b/apps/server/src/observability/RpcInstrumentation.ts
-index f2ac3fdcd2..478a912045 100644
+index 50d80f7da2..fff0f3fb70 100644
 --- a/apps/server/src/observability/RpcInstrumentation.ts
 +++ b/apps/server/src/observability/RpcInstrumentation.ts
-@@ -196,6 +196,7 @@ const RPC_AGGREGATES = {
+@@ -198,6 +198,7 @@ const RPC_AGGREGATES = {
    [WS_METHODS.projectsSearchEntries]: "workspace",
    [WS_METHODS.projectsWriteFile]: "workspace",
    [WS_METHODS.projectEnvironmentStatus]: "workspace",
@@ -438,10 +454,10 @@ index 1e494b48cb..e9c10bbe45 100644
            recordDirenvResult(threadId, result);
            switch (result._tag) {
 diff --git a/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts b/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
-index cf14be43bf..3da52b6460 100644
+index e2d2bf5bf3..95994b6ba0 100644
 --- a/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
 +++ b/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
-@@ -2990,6 +2990,7 @@ it.effect.each([
+@@ -3013,6 +3013,7 @@ it.effect.each([
          Layer.mock(ProjectEnvironmentService.ProjectEnvironmentService)({
            enabled: () => Effect.succeed(true),
            prepare: () => Effect.succeed(true),
@@ -450,10 +466,10 @@ index cf14be43bf..3da52b6460 100644
          Layer.mock(DirenvEnvironment.DirenvEnvironment)({ load: () => Effect.succeed(row.load) }),
        ),
 diff --git a/apps/server/src/orchestration-v2/ThreadLaunchService.ts b/apps/server/src/orchestration-v2/ThreadLaunchService.ts
-index 2c50b0184f..a67a01e1f9 100644
+index c3ae723da2..6353cd9ccf 100644
 --- a/apps/server/src/orchestration-v2/ThreadLaunchService.ts
 +++ b/apps/server/src/orchestration-v2/ThreadLaunchService.ts
-@@ -328,7 +328,11 @@ const make = Effect.gen(function* () {
+@@ -335,7 +335,11 @@ const make = Effect.gen(function* () {
        yield* setupTracker.stageStatus(threadId, "environment", "skipped", "not approved");
        return undefined;
      }
@@ -895,10 +911,10 @@ index 88ecd75fb5..670b0d6d1f 100644
  
  export const layer = Layer.effect(DirenvEnvironment, make());
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 527173b730..eb6d3e7784 100644
+index 0a3a870d95..c04cae391e 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
-@@ -3322,6 +3322,10 @@ export const layerWsRpc = (
+@@ -3332,6 +3332,10 @@ export const layerWsRpc = (
                  enabled: false,
                } as const)
              : projectEnvironment.value.status(input),
@@ -1050,10 +1066,10 @@ index e7d1d498a0..3701270c83 100644
      id: "environment-icon",
      title: msg("Environment icon"),
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index bbb6204241..1866e23494 100644
+index d2ea0f4165..840a4a632c 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -4289,6 +4289,7 @@
+@@ -4302,6 +4302,7 @@
    "ba03873d5356238b": "+{percent} % in {duration} · {time}",
    "78c1d280f021a28f": "Von {sources}",
    "e16b0b9b490c8bc7": "{label}: {value}",
@@ -1061,7 +1077,7 @@ index bbb6204241..1866e23494 100644
    "0d0556795bc6e65d": "On",
    "b6b71b45e07c391b": "Off",
    "ba67d0a9ff5dabf0": "Die Zwischenablage-API ist beim Kopieren der Admin-Anfrage nicht verfügbar.",
-@@ -9190,12 +9191,17 @@
+@@ -9203,12 +9204,17 @@
    "2c2b437431e4cd1d": "Keine Anbieter verfügbar",
    "561c7b30cbf698ec": "Zuletzt ausgewählt",
    "45ed5c748cf9280f": "direnv environment",
@@ -1080,7 +1096,7 @@ index bbb6204241..1866e23494 100644
    "caceacc91363777f": "Projektdateien werden durchsucht…",
    "5c05c11095f5fba8": "Projektdateien werden indiziert…",
    "26b576ee6e175b29": "Keine passenden Bilddateien.",
-@@ -12019,6 +12025,7 @@
+@@ -12034,6 +12040,7 @@
    "756e41fd7e0b044c": "verfolgte ordner multi repo arbeitsbereich code-workspace neu scannen ordner hinzufügen",
    "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
    "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
@@ -1089,10 +1105,10 @@ index bbb6204241..1866e23494 100644
    "18bd7981d6c50994": "rechner symbol seitenleiste mac mini studio laptop desktop server cloud vm",
    "8ac2984f4e732091": "ausschalten einschalten deaktivieren aktivieren lokaler server agenten nur remote neustart",
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index e4b1672542..7f47f92959 100644
+index 264cf93e00..ed9091bccd 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -4288,6 +4288,7 @@
+@@ -4301,6 +4301,7 @@
    "ba03873d5356238b": "+{percent}% in {duration} · {time}",
    "78c1d280f021a28f": "From {sources}",
    "e16b0b9b490c8bc7": "{label}: {value}",
@@ -1100,7 +1116,7 @@ index e4b1672542..7f47f92959 100644
    "0d0556795bc6e65d": "On",
    "b6b71b45e07c391b": "Off",
    "ba67d0a9ff5dabf0": "Clipboard API is unavailable while copying admin request.",
-@@ -9198,12 +9199,17 @@
+@@ -9211,12 +9212,17 @@
    "2c2b437431e4cd1d": "No providers available",
    "561c7b30cbf698ec": "Last selected",
    "45ed5c748cf9280f": "direnv environment",
@@ -1119,7 +1135,7 @@ index e4b1672542..7f47f92959 100644
    "caceacc91363777f": "Searching project files…",
    "5c05c11095f5fba8": "Indexing project files…",
    "26b576ee6e175b29": "No matching image files.",
-@@ -12027,6 +12033,7 @@
+@@ -12042,6 +12048,7 @@
    "756e41fd7e0b044c": "tracked folders multi repo workspace code-workspace rescan add folder",
    "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
    "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
@@ -1128,10 +1144,10 @@ index e4b1672542..7f47f92959 100644
    "18bd7981d6c50994": "machine glyph sidebar mac mini studio laptop desktop server cloud vm",
    "8ac2984f4e732091": "turn off on disable enable local server agents remote only restart",
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 9c365af38f..62ad798d2a 100644
+index e229cd501e..77cd764dd2 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -4286,6 +4286,7 @@
+@@ -4299,6 +4299,7 @@
    "ba03873d5356238b": "+{percent} % en {duration} · {time}",
    "78c1d280f021a28f": "De {sources}",
    "e16b0b9b490c8bc7": "{label}: {value}",
@@ -1139,7 +1155,7 @@ index 9c365af38f..62ad798d2a 100644
    "0d0556795bc6e65d": "On",
    "b6b71b45e07c391b": "Off",
    "ba67d0a9ff5dabf0": "La API del portapapeles no está disponible al copiar la solicitud de administrador.",
-@@ -9188,12 +9189,17 @@
+@@ -9201,12 +9202,17 @@
    "2c2b437431e4cd1d": "No hay proveedores disponibles",
    "561c7b30cbf698ec": "Última selección",
    "45ed5c748cf9280f": "direnv environment",
@@ -1158,7 +1174,7 @@ index 9c365af38f..62ad798d2a 100644
    "caceacc91363777f": "Buscando archivos del proyecto…",
    "5c05c11095f5fba8": "Indexando archivos del proyecto…",
    "26b576ee6e175b29": "No hay archivos de imagen coincidentes.",
-@@ -12012,6 +12018,7 @@
+@@ -12027,6 +12033,7 @@
    "756e41fd7e0b044c": "carpetas seguidas multi repo espacio de trabajo code-workspace volver a escanear añadir carpeta",
    "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
    "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
@@ -1167,10 +1183,10 @@ index 9c365af38f..62ad798d2a 100644
    "18bd7981d6c50994": "máquina glifo barra lateral mac mini studio portátil escritorio servidor nube vm",
    "8ac2984f4e732091": "apagar encender desactivar activar servidor local agentes solo remoto reiniciar",
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 54272ed3dd..d4dad3fdb5 100644
+index 6812792e8f..eb2cee1bed 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -4287,6 +4287,7 @@
+@@ -4300,6 +4300,7 @@
    "ba03873d5356238b": "+{percent} % dans {duration} · {time}",
    "78c1d280f021a28f": "Depuis {sources}",
    "e16b0b9b490c8bc7": "{label} : {value}",
@@ -1178,7 +1194,7 @@ index 54272ed3dd..d4dad3fdb5 100644
    "0d0556795bc6e65d": "On",
    "b6b71b45e07c391b": "Off",
    "ba67d0a9ff5dabf0": "L’API Presse-papiers n’est pas disponible pour copier la demande à l’administrateur.",
-@@ -9190,12 +9191,17 @@
+@@ -9203,12 +9204,17 @@
    "2c2b437431e4cd1d": "Aucun fournisseur disponible",
    "561c7b30cbf698ec": "Dernière sélection",
    "45ed5c748cf9280f": "direnv environment",
@@ -1197,7 +1213,7 @@ index 54272ed3dd..d4dad3fdb5 100644
    "caceacc91363777f": "Recherche dans les fichiers du projet…",
    "5c05c11095f5fba8": "Indexation des fichiers du projet…",
    "26b576ee6e175b29": "Aucun fichier image correspondant.",
-@@ -12017,6 +12023,7 @@
+@@ -12032,6 +12038,7 @@
    "756e41fd7e0b044c": "dossiers suivis multi dépôt espace de travail code-workspace réanalyser ajouter dossier",
    "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
    "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
@@ -1206,10 +1222,10 @@ index 54272ed3dd..d4dad3fdb5 100644
    "18bd7981d6c50994": "machine glyphe barre latérale mac mini studio portable bureau serveur cloud vm",
    "8ac2984f4e732091": "désactiver activer serveur local agents distant uniquement redémarrer",
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 53732e8835..82b3642bf0 100644
+index 37e7a9622a..555cb2ee18 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -4276,6 +4276,7 @@
+@@ -4289,6 +4289,7 @@
    "ba03873d5356238b": "{duration}後に +{percent}% · {time}",
    "78c1d280f021a28f": "取得元: {sources}",
    "e16b0b9b490c8bc7": "{label}: {value}",
@@ -1217,7 +1233,7 @@ index 53732e8835..82b3642bf0 100644
    "0d0556795bc6e65d": "On",
    "b6b71b45e07c391b": "Off",
    "ba67d0a9ff5dabf0": "管理者へのリクエストをコピーする際にクリップボード API を利用できませんでした。",
-@@ -9145,12 +9146,17 @@
+@@ -9158,12 +9159,17 @@
    "2c2b437431e4cd1d": "利用できるプロバイダーはありません",
    "561c7b30cbf698ec": "前回の選択",
    "45ed5c748cf9280f": "direnv environment",
@@ -1236,7 +1252,7 @@ index 53732e8835..82b3642bf0 100644
    "caceacc91363777f": "プロジェクトのファイルを検索しています…",
    "5c05c11095f5fba8": "プロジェクトのファイルをインデックスしています…",
    "26b576ee6e175b29": "一致する画像ファイルはありません。",
-@@ -11967,6 +11973,7 @@
+@@ -11982,6 +11988,7 @@
    "756e41fd7e0b044c": "追跡フォルダー マルチリポジトリ ワークスペース code-workspace 再スキャン フォルダーを追加 tracked folders multi repo",
    "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
    "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
@@ -1245,10 +1261,10 @@ index 53732e8835..82b3642bf0 100644
    "18bd7981d6c50994": "マシン グリフ サイドバー Mac mini Studio ノートパソコン デスクトップ サーバー クラウド VM machine",
    "8ac2984f4e732091": "オフ オン 無効 有効 ローカルサーバー エージェント リモートのみ 再起動 local server",
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 6fae52876e..f974c8427c 100644
+index 104a395759..636524cf4a 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -4273,6 +4273,7 @@
+@@ -4286,6 +4286,7 @@
    "ba03873d5356238b": "{duration} 후 +{percent}% · {time}",
    "78c1d280f021a28f": "출처: {sources}",
    "e16b0b9b490c8bc7": "{label}: {value}",
@@ -1256,7 +1272,7 @@ index 6fae52876e..f974c8427c 100644
    "0d0556795bc6e65d": "On",
    "b6b71b45e07c391b": "Off",
    "ba67d0a9ff5dabf0": "관리자 요청을 복사하는 중 클립보드 API를 사용할 수 없습니다.",
-@@ -9148,12 +9149,17 @@
+@@ -9161,12 +9162,17 @@
    "2c2b437431e4cd1d": "사용 가능한 제공자가 없습니다",
    "561c7b30cbf698ec": "마지막 선택",
    "45ed5c748cf9280f": "direnv environment",
@@ -1275,7 +1291,7 @@ index 6fae52876e..f974c8427c 100644
    "caceacc91363777f": "프로젝트 파일 검색 중…",
    "5c05c11095f5fba8": "프로젝트 파일 색인 중…",
    "26b576ee6e175b29": "일치하는 이미지 파일이 없습니다.",
-@@ -11963,6 +11969,7 @@
+@@ -11978,6 +11984,7 @@
    "756e41fd7e0b044c": "추적 폴더 멀티 저장소 작업 영역 code-workspace 다시 스캔 폴더 추가",
    "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
    "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
@@ -1284,10 +1300,10 @@ index 6fae52876e..f974c8427c 100644
    "18bd7981d6c50994": "머신 아이콘 사이드바 mac mini studio 노트북 데스크톱 서버 클라우드 vm",
    "8ac2984f4e732091": "끄기 켜기 사용 안 함 사용 로컬 서버 에이전트 원격 전용 다시 시작",
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index d4b41c4555..4f2c3a6d5e 100644
+index 6991ce38ca..b94c08f383 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -4286,6 +4286,7 @@
+@@ -4299,6 +4299,7 @@
    "ba03873d5356238b": "+{percent}% em {duration} · {time}",
    "78c1d280f021a28f": "De {sources}",
    "e16b0b9b490c8bc7": "{label}: {value}",
@@ -1295,7 +1311,7 @@ index d4b41c4555..4f2c3a6d5e 100644
    "0d0556795bc6e65d": "On",
    "b6b71b45e07c391b": "Off",
    "ba67d0a9ff5dabf0": "A API da área de transferência não está disponível ao copiar o pedido para o administrador.",
-@@ -9189,12 +9190,17 @@
+@@ -9202,12 +9203,17 @@
    "2c2b437431e4cd1d": "Nenhum provedor disponível",
    "561c7b30cbf698ec": "Último selecionado",
    "45ed5c748cf9280f": "direnv environment",
@@ -1314,7 +1330,7 @@ index d4b41c4555..4f2c3a6d5e 100644
    "caceacc91363777f": "Pesquisando arquivos do projeto…",
    "5c05c11095f5fba8": "Indexando arquivos do projeto…",
    "26b576ee6e175b29": "Nenhum arquivo de imagem correspondente.",
-@@ -12017,6 +12023,7 @@
+@@ -12032,6 +12038,7 @@
    "756e41fd7e0b044c": "pastas rastreadas multi repo workspace code-workspace reescanear adicionar pasta",
    "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
    "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
@@ -1323,10 +1339,10 @@ index d4b41c4555..4f2c3a6d5e 100644
    "18bd7981d6c50994": "máquina glifo barra lateral mac mini studio notebook desktop servidor nuvem vm",
    "8ac2984f4e732091": "desligar ligar desativar ativar servidor local agentes só remoto reiniciar",
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index d578a3f94f..54d537073d 100644
+index 3e2c9bae1b..20079a1c14 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -4286,6 +4286,7 @@
+@@ -4299,6 +4299,7 @@
    "ba03873d5356238b": "+{percent}% через {duration} · {time}",
    "78c1d280f021a28f": "Источник: {sources}",
    "e16b0b9b490c8bc7": "{label}: {value}",
@@ -1334,7 +1350,7 @@ index d578a3f94f..54d537073d 100644
    "0d0556795bc6e65d": "On",
    "b6b71b45e07c391b": "Off",
    "ba67d0a9ff5dabf0": "API буфера обмена недоступен при копировании запроса администратору.",
-@@ -9190,12 +9191,17 @@
+@@ -9203,12 +9204,17 @@
    "2c2b437431e4cd1d": "Нет доступных провайдеров",
    "561c7b30cbf698ec": "Последний выбранный",
    "45ed5c748cf9280f": "direnv environment",
@@ -1353,7 +1369,7 @@ index d578a3f94f..54d537073d 100644
    "caceacc91363777f": "Поиск файлов проекта…",
    "5c05c11095f5fba8": "Индексация файлов проекта…",
    "26b576ee6e175b29": "Нет подходящих изображений.",
-@@ -12018,6 +12024,7 @@
+@@ -12033,6 +12039,7 @@
    "756e41fd7e0b044c": "отслеживаемые папки несколько репозиториев рабочая область code-workspace пересканировать добавить папку",
    "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
    "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
@@ -1362,10 +1378,10 @@ index d578a3f94f..54d537073d 100644
    "18bd7981d6c50994": "значок компьютера боковая панель mac mini studio ноутбук десктоп сервер облако vm",
    "8ac2984f4e732091": "выключить включить отключить локальный сервер агенты только удалённо перезапуск",
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index fd455aae37..cb80dd9946 100644
+index 595e787ae2..9011d00a56 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -4287,6 +4287,7 @@
+@@ -4300,6 +4300,7 @@
    "ba03873d5356238b": "+{percent} % om {duration} · {time}",
    "78c1d280f021a28f": "Från {sources}",
    "e16b0b9b490c8bc7": "{label}: {value}",
@@ -1373,7 +1389,7 @@ index fd455aae37..cb80dd9946 100644
    "0d0556795bc6e65d": "On",
    "b6b71b45e07c391b": "Off",
    "ba67d0a9ff5dabf0": "Urklipps-API:t är inte tillgängligt vid kopiering av administratörsbegäran.",
-@@ -9196,12 +9197,17 @@
+@@ -9209,12 +9210,17 @@
    "2c2b437431e4cd1d": "Inga leverantörer tillgängliga",
    "561c7b30cbf698ec": "Senast vald",
    "45ed5c748cf9280f": "direnv environment",
@@ -1392,7 +1408,7 @@ index fd455aae37..cb80dd9946 100644
    "caceacc91363777f": "Söker i projektfiler…",
    "5c05c11095f5fba8": "Indexerar projektfiler…",
    "26b576ee6e175b29": "Inga matchande bildfiler.",
-@@ -12025,6 +12031,7 @@
+@@ -12040,6 +12046,7 @@
    "756e41fd7e0b044c": "spårade mappar multi repo arbetsyta code-workspace skanna om lägg till mapp",
    "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
    "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
@@ -1401,10 +1417,10 @@ index fd455aae37..cb80dd9946 100644
    "18bd7981d6c50994": "dator symbol sidofält mac mini studio laptop skrivbord server moln vm",
    "8ac2984f4e732091": "stäng av slå på inaktivera aktivera lokal server agenter bara fjärr starta om",
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index c18af035f6..3fd6291169 100644
+index a41dc2096b..61ff7d8e5b 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -4292,6 +4292,7 @@
+@@ -4305,6 +4305,7 @@
    "ba03873d5356238b": "{duration}后 +{percent}% · {time}",
    "78c1d280f021a28f": "来自 {sources}",
    "e16b0b9b490c8bc7": "{label}：{value}",
@@ -1412,7 +1428,7 @@ index c18af035f6..3fd6291169 100644
    "0d0556795bc6e65d": "On",
    "b6b71b45e07c391b": "Off",
    "ba67d0a9ff5dabf0": "复制管理员请求时剪贴板 API 不可用。",
-@@ -9205,12 +9206,17 @@
+@@ -9218,12 +9219,17 @@
    "2c2b437431e4cd1d": "没有可用的提供方",
    "561c7b30cbf698ec": "上次选择",
    "45ed5c748cf9280f": "direnv environment",
@@ -1431,7 +1447,7 @@ index c18af035f6..3fd6291169 100644
    "caceacc91363777f": "正在搜索项目文件…",
    "5c05c11095f5fba8": "正在索引项目文件…",
    "26b576ee6e175b29": "没有匹配的图片文件。",
-@@ -12041,6 +12047,7 @@
+@@ -12056,6 +12062,7 @@
    "756e41fd7e0b044c": "跟踪的文件夹 多仓库 工作区 code-workspace 重新扫描 添加文件夹",
    "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
    "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
@@ -1452,10 +1468,10 @@ index 5c3ad27ae0..afa94a0333 100644
          run?.runId,
          run?.status,
 diff --git a/docs/user/project-settings.md b/docs/user/project-settings.md
-index b0066a974f..1414689d91 100644
+index 6d38b1022c..fb327636ba 100644
 --- a/docs/user/project-settings.md
 +++ b/docs/user/project-settings.md
-@@ -258,6 +258,11 @@ run inside T3 Code through the Cursor SDK, which has no way to pass them an envi
+@@ -68,6 +68,11 @@ run inside T3 Code through the Cursor SDK, which has no way to pass them an envi
  not get the project's `.envrc`. OpenCode 2 runs one server for all of an instance's projects, so its
  agents do not get it either.
  
@@ -1532,7 +1548,7 @@ index 1f0c69bead..926e2cefda 100644
    approved: Schema.Boolean,
    /** Why nothing was approved. */
 diff --git a/packages/contracts/src/rpc.ts b/packages/contracts/src/rpc.ts
-index e7e5527941..f275c0e0a3 100644
+index 569adc8e52..9da6f0f27a 100644
 --- a/packages/contracts/src/rpc.ts
 +++ b/packages/contracts/src/rpc.ts
 @@ -147,6 +147,7 @@ import {
@@ -1543,7 +1559,7 @@ index e7e5527941..f275c0e0a3 100644
  } from "./projectEnvironment.ts";
  import {
    WorktreeSetupCancelInput,
-@@ -742,6 +743,7 @@ export const WS_METHODS = {
+@@ -748,6 +749,7 @@ export const WS_METHODS = {
    worktreeSetupCancel: "worktreeSetup.cancel",
    projectEnvironmentStatus: "projectEnvironment.status",
    projectEnvironmentApprove: "projectEnvironment.approve",
@@ -1551,7 +1567,7 @@ index e7e5527941..f275c0e0a3 100644
    subscribeTerminalMetadata: "subscribeTerminalMetadata",
    subscribePreviewEvents: "subscribePreviewEvents",
    subscribeDiscoveredLocalServers: "subscribeDiscoveredLocalServers",
-@@ -1887,6 +1889,12 @@ const WsProjectEnvironmentStatusRpc = Rpc.make(WS_METHODS.projectEnvironmentStat
+@@ -1902,6 +1904,12 @@ const WsProjectEnvironmentStatusRpc = Rpc.make(WS_METHODS.projectEnvironmentStat
    error: EnvironmentAuthorizationError,
  });
  
@@ -1564,7 +1580,7 @@ index e7e5527941..f275c0e0a3 100644
  const WsProjectEnvironmentApproveRpc = Rpc.make(WS_METHODS.projectEnvironmentApprove, {
    payload: ProjectEnvironmentApproveInput,
    success: ProjectEnvironmentApproveResult,
-@@ -2686,6 +2694,7 @@ export const WsRpcGroup = RpcGroup.make(
+@@ -2709,6 +2717,7 @@ export const WsRpcGroup = RpcGroup.make(
    WsWorktreeSetupCancelRpc,
    WsProjectEnvironmentStatusRpc,
    WsProjectEnvironmentApproveRpc,
@@ -1573,7 +1589,7 @@ index e7e5527941..f275c0e0a3 100644
    WsVcsRefreshStatusRpc,
    WsGitRunStackedActionRpc,
 diff --git a/packages/contracts/src/settings.ts b/packages/contracts/src/settings.ts
-index d72a94261b..5ad21fa7e2 100644
+index f539f9e175..4070c10cbf 100644
 --- a/packages/contracts/src/settings.ts
 +++ b/packages/contracts/src/settings.ts
 @@ -35,6 +35,7 @@ import {
@@ -1584,7 +1600,7 @@ index d72a94261b..5ad21fa7e2 100644
  import { ProjectScript, type ProjectMutation } from "./project.ts";
  import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
  import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
-@@ -1204,6 +1205,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
+@@ -1221,6 +1222,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
    "enableAgentDeviceAccess",
    "enableDirenvEnvironment",
    "trustDirenvChanges",
@@ -1592,7 +1608,7 @@ index d72a94261b..5ad21fa7e2 100644
    "textGenerationModelSelection",
    "threadTitleInstructions",
    "sourceControlWriterModelSelection",
-@@ -1244,6 +1246,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
+@@ -1261,6 +1263,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
    enableAgentDeviceAccess: Schema.optionalKey(Schema.Boolean),
    enableDirenvEnvironment: Schema.optionalKey(Schema.Boolean),
    trustDirenvChanges: Schema.optionalKey(Schema.Boolean),
@@ -1600,7 +1616,7 @@ index d72a94261b..5ad21fa7e2 100644
    textGenerationModelSelection: Schema.optionalKey(ModelSelection),
    threadTitleInstructions: Schema.optionalKey(TrimmedString),
    sourceControlWriterModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
-@@ -1487,6 +1490,10 @@ export const ServerSettings = Schema.Struct({
+@@ -1504,6 +1507,10 @@ export const ServerSettings = Schema.Struct({
    enableDirenvEnvironment: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
    /** Approve every change to an approved project's `.envrc` without asking. */
    trustDirenvChanges: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -1611,7 +1627,7 @@ index d72a94261b..5ad21fa7e2 100644
    /** Enabling the Device panel must not grant providers device control. */
    enableDeviceSupport: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
    deviceOnboardingCompleted: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-@@ -1953,6 +1960,7 @@ export const ServerSettingsPatch = Schema.Struct({
+@@ -1970,6 +1977,7 @@ export const ServerSettingsPatch = Schema.Struct({
    enableAgentDeviceAccess: Schema.optionalKey(Schema.Boolean),
    enableDirenvEnvironment: Schema.optionalKey(Schema.Boolean),
    trustDirenvChanges: Schema.optionalKey(Schema.Boolean),

@@ -1,7 +1,7 @@
-From 155e3295457cfe27c9a236784fbabfabe450fa21 Mon Sep 17 00:00:00 2001
+From 748c33788ea8b202fba7dce84bb9b738ab649741 Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.com.br>
 Date: Sun, 11 Oct 2026 22:52:05 -0300
-Subject: [PATCH 02/14] fix(clients): hide Allow .envrc from clients without
+Subject: [PATCH 02/15] fix(clients): hide Allow .envrc from clients without
  the operate grant
 
 Allowing a project's .envrc is guarded by the orchestration operate grant,
@@ -30,7 +30,7 @@ index d1389fe214..75a527c1d7 100644
      <Pressable
        accessibilityRole="button"
 diff --git a/apps/web/src/components/chat/TimelineWorkEntryRow.tsx b/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
-index c6b5749d1e..93e9d79e33 100644
+index 5fe75c267b..a9b7b54b62 100644
 --- a/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
 +++ b/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
 @@ -13,6 +13,7 @@ import {
@@ -41,7 +41,7 @@ index c6b5749d1e..93e9d79e33 100644
  import { Link } from "@tanstack/react-router";
  import { notificationChildThreadId } from "@t3tools/client-runtime/state/thread-execution";
  import {
-@@ -262,6 +263,11 @@ function AllowDirenvButton({
+@@ -263,6 +264,11 @@ function AllowDirenvButton({
    const [state, setState] = useState<"idle" | "pending" | "allowed">(() =>
      allowedDirenvWarnings.has(warningId) ? "allowed" : "idle",
    );

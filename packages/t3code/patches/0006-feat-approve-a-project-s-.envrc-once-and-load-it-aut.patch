@@ -1,7 +1,7 @@
-From 3f808358c01712e29962fdeae40ecf8e2920f6aa Mon Sep 17 00:00:00 2001
+From 8e33b56128cda625d25c035ec382e42a36058dd1 Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.com.br>
 Date: Fri, 30 Oct 2026 08:00:08 -0300
-Subject: [PATCH 06/14] feat: approve a project's .envrc once and load it
+Subject: [PATCH 06/15] feat: approve a project's .envrc once and load it
  automatically
 
 Loading only .envrc files allowed from a shell left every new worktree blocked until a setup
@@ -167,10 +167,10 @@ index 75a527c1d7..bd771177b3 100644
            ) : null}
            {props.copied ? (
 diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
-index 426edb6fa1..0bcbd0b375 100644
+index 4912d4feff..5c65a8d415 100644
 --- a/apps/mobile/src/i18n/translations/de.json
 +++ b/apps/mobile/src/i18n/translations/de.json
-@@ -4971,11 +4971,6 @@
+@@ -4979,11 +4979,6 @@
    "6dd1f458bcd6a2ea": "Wird neu erzeugt…",
    "de30fdae5b3fea98": "Titel neu erzeugen",
    "97d24138000f3db2": "Vorbereitung des Arbeitsbereichs wiederholen",
@@ -182,7 +182,7 @@ index 426edb6fa1..0bcbd0b375 100644
    "93435595c79fd659": "Nutzungslimit erreicht. Versuche es nach {resetTime} erneut.",
    "5a2d803b3ea43f18": "Nutzungslimit erreicht.",
    "d5365c5e28a18442": "{summary}: {message}",
-@@ -4988,6 +4983,7 @@
+@@ -4996,6 +4991,7 @@
    "1862ffb47bf6736c": "Doppeltippen, um alle Details anzuzeigen. Lange drücken zum Kopieren.",
    "b2bb42d5ad881fd8": "{count, plural, one {Doppeltippen, um {count} Tool-Aufruf auszublenden.} other {Doppeltippen, um {count} Tool-Aufrufe auszublenden.}}",
    "f2338bdac15becc2": "{count, plural, one {Doppeltippen, um {count} Tool-Aufruf anzuzeigen.} other {Doppeltippen, um {count} Tool-Aufrufe anzuzeigen.}}",
@@ -191,10 +191,10 @@ index 426edb6fa1..0bcbd0b375 100644
    "83be7aade7ff6360": "Angemeldet",
    "ec21b232e0eacd4a": "Anmelden",
 diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
-index 4d72b7d9cf..e813caa3c2 100644
+index 96fdc76fa0..5a8214f3c5 100644
 --- a/apps/mobile/src/i18n/translations/en.json
 +++ b/apps/mobile/src/i18n/translations/en.json
-@@ -4973,11 +4973,6 @@
+@@ -4981,11 +4981,6 @@
    "6dd1f458bcd6a2ea": "Regenerating…",
    "de30fdae5b3fea98": "Regenerate title",
    "97d24138000f3db2": "Retry workspace preparation",
@@ -206,7 +206,7 @@ index 4d72b7d9cf..e813caa3c2 100644
    "93435595c79fd659": "Usage limit reached. Retry after {resetTime}.",
    "5a2d803b3ea43f18": "Usage limit reached.",
    "d5365c5e28a18442": "{summary}: {message}",
-@@ -4990,6 +4985,7 @@
+@@ -4998,6 +4993,7 @@
    "1862ffb47bf6736c": "Double tap to show full details. Long press to copy.",
    "b2bb42d5ad881fd8": "{count, plural, one {Double tap to hide {count} tool call.} other {Double tap to hide {count} tool calls.}}",
    "f2338bdac15becc2": "{count, plural, one {Double tap to show {count} tool call.} other {Double tap to show {count} tool calls.}}",
@@ -215,10 +215,10 @@ index 4d72b7d9cf..e813caa3c2 100644
    "83be7aade7ff6360": "Signed in",
    "ec21b232e0eacd4a": "Sign in",
 diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
-index 768766b16a..91b25bae7e 100644
+index 500c369b1e..a1ab244d8b 100644
 --- a/apps/mobile/src/i18n/translations/es.json
 +++ b/apps/mobile/src/i18n/translations/es.json
-@@ -4964,11 +4964,6 @@
+@@ -4972,11 +4972,6 @@
    "6dd1f458bcd6a2ea": "Regenerando…",
    "de30fdae5b3fea98": "Regenerar título",
    "97d24138000f3db2": "Reintentar la preparación del espacio de trabajo",
@@ -230,7 +230,7 @@ index 768766b16a..91b25bae7e 100644
    "93435595c79fd659": "Se alcanzó el límite de uso. Vuelve a intentarlo después de {resetTime}.",
    "5a2d803b3ea43f18": "Se alcanzó el límite de uso.",
    "d5365c5e28a18442": "{summary}: {message}",
-@@ -4981,6 +4976,7 @@
+@@ -4989,6 +4984,7 @@
    "1862ffb47bf6736c": "Toca dos veces para mostrar los detalles completos. Mantén pulsado para copiar.",
    "b2bb42d5ad881fd8": "{count, plural, one {Toca dos veces para ocultar {count} llamada a herramienta.} other {Toca dos veces para ocultar {count} llamadas a herramientas.}}",
    "f2338bdac15becc2": "{count, plural, one {Toca dos veces para mostrar {count} llamada a herramienta.} other {Toca dos veces para mostrar {count} llamadas a herramientas.}}",
@@ -239,10 +239,10 @@ index 768766b16a..91b25bae7e 100644
    "83be7aade7ff6360": "Sesión iniciada",
    "ec21b232e0eacd4a": "Iniciar sesión",
 diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
-index ddd149c91e..d608c4e02f 100644
+index 8fadf865b2..f755aca81d 100644
 --- a/apps/mobile/src/i18n/translations/fr.json
 +++ b/apps/mobile/src/i18n/translations/fr.json
-@@ -4965,11 +4965,6 @@
+@@ -4973,11 +4973,6 @@
    "6dd1f458bcd6a2ea": "Régénération…",
    "de30fdae5b3fea98": "Régénérer le titre",
    "97d24138000f3db2": "Relancer la préparation de l’espace de travail",
@@ -254,7 +254,7 @@ index ddd149c91e..d608c4e02f 100644
    "93435595c79fd659": "Limite d’utilisation atteinte. Réessayez après {resetTime}.",
    "5a2d803b3ea43f18": "Limite d’utilisation atteinte.",
    "d5365c5e28a18442": "{summary} : {message}",
-@@ -4982,6 +4977,7 @@
+@@ -4990,6 +4985,7 @@
    "1862ffb47bf6736c": "Touchez deux fois pour afficher tous les détails. Appuyez longuement pour copier.",
    "b2bb42d5ad881fd8": "{count, plural, one {Touchez deux fois pour masquer {count} appel d’outil.} other {Touchez deux fois pour masquer {count} appels d’outils.}}",
    "f2338bdac15becc2": "{count, plural, one {Touchez deux fois pour afficher {count} appel d’outil.} other {Touchez deux fois pour afficher {count} appels d’outils.}}",
@@ -263,10 +263,10 @@ index ddd149c91e..d608c4e02f 100644
    "83be7aade7ff6360": "Connecté",
    "ec21b232e0eacd4a": "Se connecter",
 diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
-index 7f9aa7538c..e2700b7795 100644
+index ed12ec2f3b..7f3f28f174 100644
 --- a/apps/mobile/src/i18n/translations/ja.json
 +++ b/apps/mobile/src/i18n/translations/ja.json
-@@ -4944,11 +4944,6 @@
+@@ -4952,11 +4952,6 @@
    "6dd1f458bcd6a2ea": "再生成しています…",
    "de30fdae5b3fea98": "タイトルを再生成",
    "97d24138000f3db2": "ワークスペースの準備を再試行",
@@ -278,7 +278,7 @@ index 7f9aa7538c..e2700b7795 100644
    "93435595c79fd659": "使用量の上限に達しました。{resetTime} 以降に再試行してください。",
    "5a2d803b3ea43f18": "使用量の上限に達しました。",
    "d5365c5e28a18442": "{summary}: {message}",
-@@ -4961,6 +4956,7 @@
+@@ -4969,6 +4964,7 @@
    "1862ffb47bf6736c": "ダブルタップで詳細を表示します。長押しでコピーします。",
    "b2bb42d5ad881fd8": "{count, plural, other {ダブルタップで {count} 件のツール呼び出しを非表示にします。}}",
    "f2338bdac15becc2": "{count, plural, other {ダブルタップで {count} 件のツール呼び出しを表示します。}}",
@@ -287,10 +287,10 @@ index 7f9aa7538c..e2700b7795 100644
    "83be7aade7ff6360": "サインイン済み",
    "ec21b232e0eacd4a": "サインイン",
 diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
-index 4410807106..6a80ee523a 100644
+index e27174451b..19f2f998ac 100644
 --- a/apps/mobile/src/i18n/translations/ko.json
 +++ b/apps/mobile/src/i18n/translations/ko.json
-@@ -4949,11 +4949,6 @@
+@@ -4957,11 +4957,6 @@
    "6dd1f458bcd6a2ea": "다시 생성하는 중…",
    "de30fdae5b3fea98": "제목 다시 생성",
    "97d24138000f3db2": "작업 영역 준비 다시 시도",
@@ -302,7 +302,7 @@ index 4410807106..6a80ee523a 100644
    "93435595c79fd659": "사용량 한도에 도달했습니다. {resetTime} 후에 다시 시도하세요.",
    "5a2d803b3ea43f18": "사용량 한도에 도달했습니다.",
    "d5365c5e28a18442": "{summary}: {message}",
-@@ -4966,6 +4961,7 @@
+@@ -4974,6 +4969,7 @@
    "1862ffb47bf6736c": "두 번 탭하여 전체 세부 정보를 표시합니다. 길게 눌러 복사합니다.",
    "b2bb42d5ad881fd8": "{count, plural, other {두 번 탭하여 도구 호출 {count}개를 숨깁니다.}}",
    "f2338bdac15becc2": "{count, plural, other {두 번 탭하여 도구 호출 {count}개를 표시합니다.}}",
@@ -311,10 +311,10 @@ index 4410807106..6a80ee523a 100644
    "83be7aade7ff6360": "로그인됨",
    "ec21b232e0eacd4a": "로그인",
 diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
-index 82cb680eba..8a3a2d74a0 100644
+index fa036a0f0d..d7d617e83f 100644
 --- a/apps/mobile/src/i18n/translations/pt-BR.json
 +++ b/apps/mobile/src/i18n/translations/pt-BR.json
-@@ -4965,11 +4965,6 @@
+@@ -4973,11 +4973,6 @@
    "6dd1f458bcd6a2ea": "Gerando novamente…",
    "de30fdae5b3fea98": "Gerar título novamente",
    "97d24138000f3db2": "Tentar preparar o workspace novamente",
@@ -326,7 +326,7 @@ index 82cb680eba..8a3a2d74a0 100644
    "93435595c79fd659": "Limite de uso atingido. Tente novamente após {resetTime}.",
    "5a2d803b3ea43f18": "Limite de uso atingido.",
    "d5365c5e28a18442": "{summary}: {message}",
-@@ -4982,6 +4977,7 @@
+@@ -4990,6 +4985,7 @@
    "1862ffb47bf6736c": "Toque duas vezes para mostrar os detalhes completos. Mantenha pressionado para copiar.",
    "b2bb42d5ad881fd8": "{count, plural, one {Toque duas vezes para ocultar {count} chamada de ferramenta.} other {Toque duas vezes para ocultar {count} chamadas de ferramentas.}}",
    "f2338bdac15becc2": "{count, plural, one {Toque duas vezes para mostrar {count} chamada de ferramenta.} other {Toque duas vezes para mostrar {count} chamadas de ferramentas.}}",
@@ -335,10 +335,10 @@ index 82cb680eba..8a3a2d74a0 100644
    "83be7aade7ff6360": "Conectado",
    "ec21b232e0eacd4a": "Entrar",
 diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
-index da2e90bc2c..7f87012a09 100644
+index 44695eaaa7..81eb96a37d 100644
 --- a/apps/mobile/src/i18n/translations/ru.json
 +++ b/apps/mobile/src/i18n/translations/ru.json
-@@ -5043,11 +5043,6 @@
+@@ -5051,11 +5051,6 @@
    "6dd1f458bcd6a2ea": "Генерация…",
    "de30fdae5b3fea98": "Сгенерировать название заново",
    "97d24138000f3db2": "Повторить подготовку рабочей области",
@@ -350,7 +350,7 @@ index da2e90bc2c..7f87012a09 100644
    "93435595c79fd659": "Достигнут лимит использования. Повторите после {resetTime}.",
    "5a2d803b3ea43f18": "Достигнут лимит использования.",
    "d5365c5e28a18442": "{summary}: {message}",
-@@ -5060,6 +5055,7 @@
+@@ -5068,6 +5063,7 @@
    "1862ffb47bf6736c": "Дважды нажмите, чтобы показать подробности. Нажмите и удерживайте, чтобы скопировать.",
    "b2bb42d5ad881fd8": "{count, plural, one {Дважды нажмите, чтобы скрыть {count} вызов инструмента.} few {Дважды нажмите, чтобы скрыть {count} вызова инструментов.} many {Дважды нажмите, чтобы скрыть {count} вызовов инструментов.} other {Дважды нажмите, чтобы скрыть {count} вызова инструментов.}}",
    "f2338bdac15becc2": "{count, plural, one {Дважды нажмите, чтобы показать {count} вызов инструмента.} few {Дважды нажмите, чтобы показать {count} вызова инструментов.} many {Дважды нажмите, чтобы показать {count} вызовов инструментов.} other {Дважды нажмите, чтобы показать {count} вызова инструментов.}}",
@@ -359,10 +359,10 @@ index da2e90bc2c..7f87012a09 100644
    "83be7aade7ff6360": "Вход выполнен",
    "ec21b232e0eacd4a": "Войти",
 diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
-index ef7b25016e..ea4ad151c6 100644
+index 2b88c051bc..50dc42f00b 100644
 --- a/apps/mobile/src/i18n/translations/sv.json
 +++ b/apps/mobile/src/i18n/translations/sv.json
-@@ -4971,11 +4971,6 @@
+@@ -4979,11 +4979,6 @@
    "6dd1f458bcd6a2ea": "Genererar om…",
    "de30fdae5b3fea98": "Generera om titel",
    "97d24138000f3db2": "Försök förbereda arbetsytan igen",
@@ -374,7 +374,7 @@ index ef7b25016e..ea4ad151c6 100644
    "93435595c79fd659": "Användningsgränsen har nåtts. Försök igen efter {resetTime}.",
    "5a2d803b3ea43f18": "Användningsgränsen har nåtts.",
    "d5365c5e28a18442": "{summary}: {message}",
-@@ -4988,6 +4983,7 @@
+@@ -4996,6 +4991,7 @@
    "1862ffb47bf6736c": "Dubbeltryck för att visa alla detaljer. Tryck länge för att kopiera.",
    "b2bb42d5ad881fd8": "{count, plural, one {Dubbeltryck för att dölja {count} verktygsanrop.} other {Dubbeltryck för att dölja {count} verktygsanrop.}}",
    "f2338bdac15becc2": "{count, plural, one {Dubbeltryck för att visa {count} verktygsanrop.} other {Dubbeltryck för att visa {count} verktygsanrop.}}",
@@ -383,10 +383,10 @@ index ef7b25016e..ea4ad151c6 100644
    "83be7aade7ff6360": "Inloggad",
    "ec21b232e0eacd4a": "Logga in",
 diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
-index 4ec0085a0c..8bd7f74cb6 100644
+index c8570c1c25..09d675eda5 100644
 --- a/apps/mobile/src/i18n/translations/zh.json
 +++ b/apps/mobile/src/i18n/translations/zh.json
-@@ -4953,11 +4953,6 @@
+@@ -4961,11 +4961,6 @@
    "6dd1f458bcd6a2ea": "正在重新生成…",
    "de30fdae5b3fea98": "重新生成标题",
    "97d24138000f3db2": "重试准备工作区",
@@ -398,7 +398,7 @@ index 4ec0085a0c..8bd7f74cb6 100644
    "93435595c79fd659": "已达到用量限制。请在 {resetTime} 后重试。",
    "5a2d803b3ea43f18": "已达到用量上限。",
    "d5365c5e28a18442": "{summary}：{message}",
-@@ -4970,6 +4965,7 @@
+@@ -4978,6 +4973,7 @@
    "1862ffb47bf6736c": "轻点两下以显示完整详情。长按以复制。",
    "b2bb42d5ad881fd8": "{count, plural, other {轻点两下以隐藏 {count} 个工具调用。}}",
    "f2338bdac15becc2": "{count, plural, other {轻点两下以显示 {count} 个工具调用。}}",
@@ -439,10 +439,10 @@ index 0000000000..5c3ad27ae0
 +    }),
 +});
 diff --git a/apps/server/src/auth/RpcAuthorization.ts b/apps/server/src/auth/RpcAuthorization.ts
-index 38a0f21eed..9e22823006 100644
+index 2af6b31711..a9b17fbcfc 100644
 --- a/apps/server/src/auth/RpcAuthorization.ts
 +++ b/apps/server/src/auth/RpcAuthorization.ts
-@@ -209,7 +209,8 @@ export const RPC_REQUIRED_SCOPES = {
+@@ -211,7 +211,8 @@ export const RPC_REQUIRED_SCOPES = {
    [WS_METHODS.vcsRefreshBranch]: AuthOrchestrationReadScope,
    [WS_METHODS.subscribeWorktreeSetup]: AuthOrchestrationReadScope,
    [WS_METHODS.worktreeSetupCancel]: AuthOrchestrationOperateScope,
@@ -453,10 +453,10 @@ index 38a0f21eed..9e22823006 100644
    [WS_METHODS.vcsRefreshStatus]: AuthOrchestrationReadScope,
    [WS_METHODS.gitResolvePullRequest]: AuthOrchestrationReadScope,
 diff --git a/apps/server/src/observability/RpcInstrumentation.ts b/apps/server/src/observability/RpcInstrumentation.ts
-index f0fb7e2982..f2ac3fdcd2 100644
+index f90d4f57d5..50d80f7da2 100644
 --- a/apps/server/src/observability/RpcInstrumentation.ts
 +++ b/apps/server/src/observability/RpcInstrumentation.ts
-@@ -195,7 +195,8 @@ const RPC_AGGREGATES = {
+@@ -197,7 +197,8 @@ const RPC_AGGREGATES = {
    [WS_METHODS.projectsSearchContents]: "workspace",
    [WS_METHODS.projectsSearchEntries]: "workspace",
    [WS_METHODS.projectsWriteFile]: "workspace",
@@ -1763,7 +1763,7 @@ index 2a88f05494..88ecd75fb5 100644
  
  export const layer = Layer.effect(DirenvEnvironment, make());
 diff --git a/apps/server/src/server.ts b/apps/server/src/server.ts
-index bd5a6d28a4..e802fa5b73 100644
+index bc7b464d56..28282c5586 100644
 --- a/apps/server/src/server.ts
 +++ b/apps/server/src/server.ts
 @@ -119,6 +119,7 @@ import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
@@ -1788,7 +1788,7 @@ index bd5a6d28a4..e802fa5b73 100644
    Layer.provide(UsageLimitSources.layerResetFallback),
    Layer.provide(layerTaskFolders),
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index c6b17687e4..527173b730 100644
+index b74b91d37e..0a3a870d95 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
 @@ -245,7 +245,7 @@ import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
@@ -1842,7 +1842,7 @@ index c6b17687e4..527173b730 100644
        const agentSessionScanner = yield* AgentSessionScanner.AgentSessionScanner;
        const agentSessionImporter = yield* AgentSessionImporter.AgentSessionImporter;
        const checkpointDiffQuery = yield* CheckpointDiffQuery.CheckpointDiffQuery;
-@@ -3342,7 +3313,22 @@ export const layerWsRpc = (
+@@ -3352,7 +3323,22 @@ export const layerWsRpc = (
            worktreeSetupTracker
              .cancel(input.threadId)
              .pipe(Effect.map((cancelled) => ({ cancelled }))),
@@ -1867,7 +1867,7 @@ index c6b17687e4..527173b730 100644
            vcsStatusBroadcaster.refreshStatus(input.cwd, { localOnly: input.localOnly ?? false }),
          [WS_METHODS.vcsPull]: (input) =>
 diff --git a/apps/web/src/components/chat/TimelineWorkEntryRow.tsx b/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
-index 93e9d79e33..5906020726 100644
+index a9b7b54b62..b5a6865a28 100644
 --- a/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
 +++ b/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
 @@ -13,7 +13,6 @@ import {
@@ -1891,7 +1891,7 @@ index 93e9d79e33..5906020726 100644
  import {
    threadReadTargetId,
    threadReadTargetTitle,
-@@ -247,62 +246,26 @@ type WorkEntryRowProps = {
+@@ -248,62 +247,26 @@ type WorkEntryRowProps = {
    onContentReady?: (() => void) | undefined;
  };
  
@@ -1964,7 +1964,7 @@ index 93e9d79e33..5906020726 100644
      </Button>
    );
  }
-@@ -772,7 +735,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
+@@ -771,7 +734,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
              </span>
            ) : null}
            {workEntry.warningAction?.type === "direnv.allow" && threadRef ? (
@@ -1974,10 +1974,10 @@ index 93e9d79e33..5906020726 100644
          </>
        }
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 162e2d6b70..66774ad4be 100644
+index ba858d10b1..780c8eb27f 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -4475,10 +4475,6 @@
+@@ -4488,10 +4488,6 @@
    "918cd5477d0c0e9b": "Vollständige Nachricht anzeigen",
    "513b0929ca7dde1b": "Tool-Eingabe\n{input}",
    "c6e000ea79ae6a2b": "{status, select, inProgress {Thread „{title}“ wird gelesen} completed {Thread „{title}“ gelesen} failed {Thread „{title}“ konnte nicht gelesen werden} declined {Lesen von Thread „{title}“ abgelehnt} stopped {Lesen von Thread „{title}“ abgebrochen} other {Thread „{title}“ wird gelesen}}",
@@ -1988,7 +1988,7 @@ index 162e2d6b70..66774ad4be 100644
    "93435595c79fd659": "Nutzungslimit erreicht. Versuche es nach {resetTime} erneut.",
    "5a2d803b3ea43f18": "Nutzungslimit erreicht.",
    "1afc4f46bc0675aa": "{label}, Tool-Aufruf fehlgeschlagen",
-@@ -4571,6 +4567,7 @@
+@@ -4584,6 +4580,7 @@
        "c": "“ wird gelesen"
      }
    ],
@@ -1997,10 +1997,10 @@ index 162e2d6b70..66774ad4be 100644
    "a3048aaa541b7744": "Aktivität",
    "4a3cbccb2beedeb0": "Bild",
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 5f15d3e3f9..1127954523 100644
+index e7bfd74d79..f45c28607d 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -4474,10 +4474,6 @@
+@@ -4487,10 +4487,6 @@
    "918cd5477d0c0e9b": "Show full message",
    "513b0929ca7dde1b": "Tool input\n{input}",
    "c6e000ea79ae6a2b": "{status, select, inProgress {Reading thread “{title}”} completed {Read thread “{title}”} failed {Failed to read thread “{title}”} declined {Declined to read thread “{title}”} stopped {Stopped reading thread “{title}”} other {Reading thread “{title}”}}",
@@ -2011,7 +2011,7 @@ index 5f15d3e3f9..1127954523 100644
    "93435595c79fd659": "Usage limit reached. Retry after {resetTime}.",
    "5a2d803b3ea43f18": "Usage limit reached.",
    "1afc4f46bc0675aa": "{label}, tool call failed",
-@@ -4570,6 +4566,7 @@
+@@ -4583,6 +4579,7 @@
        "c": "”"
      }
    ],
@@ -2020,10 +2020,10 @@ index 5f15d3e3f9..1127954523 100644
    "a3048aaa541b7744": "Activity",
    "4a3cbccb2beedeb0": "image",
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 8ac1882663..e1bf57ce1a 100644
+index 395d1efe48..6b97abf9ec 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -4472,10 +4472,6 @@
+@@ -4485,10 +4485,6 @@
    "918cd5477d0c0e9b": "Mostrar el mensaje completo",
    "513b0929ca7dde1b": "Entrada de la herramienta\n{input}",
    "c6e000ea79ae6a2b": "{status, select, inProgress {Leyendo el hilo “{title}”} completed {Leyó el hilo “{title}”} failed {No se pudo leer el hilo “{title}”} declined {Se rechazó leer el hilo “{title}”} stopped {Se dejó de leer el hilo “{title}”} other {Leyendo el hilo “{title}”}}",
@@ -2034,7 +2034,7 @@ index 8ac1882663..e1bf57ce1a 100644
    "93435595c79fd659": "Se alcanzó el límite de uso. Vuelve a intentarlo después de {resetTime}.",
    "5a2d803b3ea43f18": "Se alcanzó el límite de uso.",
    "1afc4f46bc0675aa": "{label}, falló la llamada a herramienta",
-@@ -4568,6 +4564,7 @@
+@@ -4581,6 +4577,7 @@
        "c": "”"
      }
    ],
@@ -2043,10 +2043,10 @@ index 8ac1882663..e1bf57ce1a 100644
    "a3048aaa541b7744": "Actividad",
    "4a3cbccb2beedeb0": "imagen",
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 59b3558e67..25ab063da7 100644
+index b03f6156af..e433d214ff 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -4473,10 +4473,6 @@
+@@ -4486,10 +4486,6 @@
    "918cd5477d0c0e9b": "Afficher le message complet",
    "513b0929ca7dde1b": "Entrée de l’outil\n{input}",
    "c6e000ea79ae6a2b": "{status, select, inProgress {Lecture du fil « {title} »} completed {Fil « {title} » lu} failed {Impossible de lire le fil « {title} »} declined {Refus de lire le fil « {title} »} stopped {Arrêt de la lecture du fil « {title} »} other {Lecture du fil « {title} »}}",
@@ -2057,7 +2057,7 @@ index 59b3558e67..25ab063da7 100644
    "93435595c79fd659": "Limite d’utilisation atteinte. Réessayez après {resetTime}.",
    "5a2d803b3ea43f18": "Limite d’utilisation atteinte.",
    "1afc4f46bc0675aa": "{label}, échec de l’appel d’outil",
-@@ -4569,6 +4565,7 @@
+@@ -4582,6 +4578,7 @@
        "c": " »"
      }
    ],
@@ -2066,10 +2066,10 @@ index 59b3558e67..25ab063da7 100644
    "a3048aaa541b7744": "Activité",
    "4a3cbccb2beedeb0": "image",
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index c242e4c8a7..4fcc5b1216 100644
+index d94e7e9ea0..6f8fed9d3a 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -4462,10 +4462,6 @@
+@@ -4475,10 +4475,6 @@
    "918cd5477d0c0e9b": "メッセージ全体を表示",
    "513b0929ca7dde1b": "ツールの入力\n{input}",
    "c6e000ea79ae6a2b": "{status, select, inProgress {スレッド「{title}」を読み取っています} completed {スレッド「{title}」を読み取りました} failed {スレッド「{title}」を読み取れませんでした} declined {スレッド「{title}」の読み取りは拒否されました} stopped {スレッド「{title}」の読み取りを中止しました} other {スレッド「{title}」を読み取っています}}",
@@ -2080,7 +2080,7 @@ index c242e4c8a7..4fcc5b1216 100644
    "93435595c79fd659": "使用量の上限に達しました。{resetTime} 以降に再試行してください。",
    "5a2d803b3ea43f18": "使用量の上限に達しました。",
    "1afc4f46bc0675aa": "{label}、ツール呼び出しに失敗しました",
-@@ -4558,6 +4554,7 @@
+@@ -4571,6 +4567,7 @@
        "c": "」を読み取っています"
      }
    ],
@@ -2089,10 +2089,10 @@ index c242e4c8a7..4fcc5b1216 100644
    "a3048aaa541b7744": "アクティビティ",
    "4a3cbccb2beedeb0": "画像",
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 36091e7d2f..2764ea41d5 100644
+index 25383582f3..b9f72343fd 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -4459,10 +4459,6 @@
+@@ -4472,10 +4472,6 @@
    "918cd5477d0c0e9b": "전체 메시지 표시",
    "513b0929ca7dde1b": "도구 입력\n{input}",
    "c6e000ea79ae6a2b": "{status, select, inProgress {스레드 “{title}” 읽는 중} completed {스레드 “{title}” 읽음} failed {스레드 “{title}” 읽기 실패} declined {스레드 “{title}” 읽기 거부됨} stopped {스레드 “{title}” 읽기 중지됨} other {스레드 “{title}” 읽는 중}}",
@@ -2103,7 +2103,7 @@ index 36091e7d2f..2764ea41d5 100644
    "93435595c79fd659": "사용량 한도에 도달했습니다. {resetTime} 후에 다시 시도하세요.",
    "5a2d803b3ea43f18": "사용량 한도에 도달했습니다.",
    "1afc4f46bc0675aa": "{label}, 도구 호출 실패",
-@@ -4555,6 +4551,7 @@
+@@ -4568,6 +4564,7 @@
        "c": "” 읽는 중"
      }
    ],
@@ -2112,10 +2112,10 @@ index 36091e7d2f..2764ea41d5 100644
    "a3048aaa541b7744": "활동",
    "4a3cbccb2beedeb0": "이미지",
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 248ecafcd4..fa3f57240c 100644
+index 5ec5e3ee25..ba68918409 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -4472,10 +4472,6 @@
+@@ -4485,10 +4485,6 @@
    "918cd5477d0c0e9b": "Mostrar mensagem completa",
    "513b0929ca7dde1b": "Entrada da ferramenta\n{input}",
    "c6e000ea79ae6a2b": "{status, select, inProgress {Lendo a thread “{title}”} completed {Leu a thread “{title}”} failed {Falha ao ler a thread “{title}”} declined {Recusou-se a ler a thread “{title}”} stopped {Parou de ler a thread “{title}”} other {Lendo a thread “{title}”}}",
@@ -2126,7 +2126,7 @@ index 248ecafcd4..fa3f57240c 100644
    "93435595c79fd659": "Limite de uso atingido. Tente novamente após {resetTime}.",
    "5a2d803b3ea43f18": "Limite de uso atingido.",
    "1afc4f46bc0675aa": "{label}, falha na chamada de ferramenta",
-@@ -4568,6 +4564,7 @@
+@@ -4581,6 +4577,7 @@
        "c": "”"
      }
    ],
@@ -2135,10 +2135,10 @@ index 248ecafcd4..fa3f57240c 100644
    "a3048aaa541b7744": "Atividade",
    "4a3cbccb2beedeb0": "imagem",
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index dc1cf64c02..c92aebb405 100644
+index 004a5d9b10..cd904b6898 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -4472,10 +4472,6 @@
+@@ -4485,10 +4485,6 @@
    "918cd5477d0c0e9b": "Показать сообщение полностью",
    "513b0929ca7dde1b": "Входные данные инструмента\n{input}",
    "c6e000ea79ae6a2b": "{status, select, inProgress {Чтение треда «{title}»} completed {Прочитан тред «{title}»} failed {Не удалось прочитать тред «{title}»} declined {Отклонено чтение треда «{title}»} stopped {Остановлено чтение треда «{title}»} other {Чтение треда «{title}»}}",
@@ -2149,7 +2149,7 @@ index dc1cf64c02..c92aebb405 100644
    "93435595c79fd659": "Достигнут лимит использования. Повторите после {resetTime}.",
    "5a2d803b3ea43f18": "Достигнут лимит использования.",
    "1afc4f46bc0675aa": "{label}, ошибка вызова инструмента",
-@@ -4568,6 +4564,7 @@
+@@ -4581,6 +4577,7 @@
        "c": "»"
      }
    ],
@@ -2158,10 +2158,10 @@ index dc1cf64c02..c92aebb405 100644
    "a3048aaa541b7744": "Активность",
    "4a3cbccb2beedeb0": "изображение",
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 8b337529c5..5ce1655203 100644
+index 289f034865..5cddc3ce5a 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -4473,10 +4473,6 @@
+@@ -4486,10 +4486,6 @@
    "918cd5477d0c0e9b": "Visa hela meddelandet",
    "513b0929ca7dde1b": "Verktygsindata\n{input}",
    "c6e000ea79ae6a2b": "{status, select, inProgress {Läser tråden ”{title}”} completed {Läste tråden ”{title}”} failed {Kunde inte läsa tråden ”{title}”} declined {Avböjde att läsa tråden ”{title}”} stopped {Slutade läsa tråden ”{title}”} other {Läser tråden ”{title}”}}",
@@ -2172,7 +2172,7 @@ index 8b337529c5..5ce1655203 100644
    "93435595c79fd659": "Användningsgränsen har nåtts. Försök igen efter {resetTime}.",
    "5a2d803b3ea43f18": "Användningsgränsen har nåtts.",
    "1afc4f46bc0675aa": "{label}, verktygsanropet misslyckades",
-@@ -4569,6 +4565,7 @@
+@@ -4582,6 +4578,7 @@
        "c": "”"
      }
    ],
@@ -2181,10 +2181,10 @@ index 8b337529c5..5ce1655203 100644
    "a3048aaa541b7744": "Aktivitet",
    "4a3cbccb2beedeb0": "bild",
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 1330c42b8f..2ebd991c90 100644
+index a4f84664c1..2c24d19fdc 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -4478,10 +4478,6 @@
+@@ -4491,10 +4491,6 @@
    "918cd5477d0c0e9b": "显示完整消息",
    "513b0929ca7dde1b": "工具输入\n{input}",
    "c6e000ea79ae6a2b": "{status, select, inProgress {正在读取会话“{title}”} completed {已读取会话“{title}”} failed {读取会话“{title}”失败} declined {已拒绝读取会话“{title}”} stopped {已停止读取会话“{title}”} other {正在读取会话“{title}”}}",
@@ -2195,7 +2195,7 @@ index 1330c42b8f..2ebd991c90 100644
    "93435595c79fd659": "已达到用量限制。请在 {resetTime} 后重试。",
    "5a2d803b3ea43f18": "已达到用量上限。",
    "1afc4f46bc0675aa": "{label}，工具调用失败",
-@@ -4574,6 +4570,7 @@
+@@ -4587,6 +4583,7 @@
        "c": "”"
      }
    ],
@@ -2236,7 +2236,7 @@ index 0000000000..5c3ad27ae0
 +    }),
 +});
 diff --git a/packages/client-runtime/package.json b/packages/client-runtime/package.json
-index cf6f16f5a6..b7d04f658b 100644
+index 38b1e6bf2b..343b4a5e37 100644
 --- a/packages/client-runtime/package.json
 +++ b/packages/client-runtime/package.json
 @@ -215,6 +215,10 @@
@@ -2571,7 +2571,7 @@ index 37a2292453..1f0c69bead 100644
 -export type ProjectEnvironmentAllowDirenvResult = typeof ProjectEnvironmentAllowDirenvResult.Type;
 +export type ProjectEnvironmentApproveResult = typeof ProjectEnvironmentApproveResult.Type;
 diff --git a/packages/contracts/src/rpc.ts b/packages/contracts/src/rpc.ts
-index d99edbf661..e7e5527941 100644
+index ccea2f1431..569adc8e52 100644
 --- a/packages/contracts/src/rpc.ts
 +++ b/packages/contracts/src/rpc.ts
 @@ -143,8 +143,10 @@ import {
@@ -2587,7 +2587,7 @@ index d99edbf661..e7e5527941 100644
  } from "./projectEnvironment.ts";
  import {
    WorktreeSetupCancelInput,
-@@ -738,7 +740,8 @@ export const WS_METHODS = {
+@@ -744,7 +746,8 @@ export const WS_METHODS = {
    vcsRefreshBranch: "vcs.refreshBranch",
    subscribeWorktreeSetup: "subscribeWorktreeSetup",
    worktreeSetupCancel: "worktreeSetup.cancel",
@@ -2597,7 +2597,7 @@ index d99edbf661..e7e5527941 100644
    subscribeTerminalMetadata: "subscribeTerminalMetadata",
    subscribePreviewEvents: "subscribePreviewEvents",
    subscribeDiscoveredLocalServers: "subscribeDiscoveredLocalServers",
-@@ -1878,9 +1881,15 @@ const WsWorktreeSetupCancelRpc = Rpc.make(WS_METHODS.worktreeSetupCancel, {
+@@ -1893,9 +1896,15 @@ const WsWorktreeSetupCancelRpc = Rpc.make(WS_METHODS.worktreeSetupCancel, {
    error: EnvironmentAuthorizationError,
  });
  
@@ -2616,7 +2616,7 @@ index d99edbf661..e7e5527941 100644
    error: EnvironmentAuthorizationError,
  });
  
-@@ -2675,7 +2684,8 @@ export const WsRpcGroup = RpcGroup.make(
+@@ -2698,7 +2707,8 @@ export const WsRpcGroup = RpcGroup.make(
    WsVcsRefreshBranchRpc,
    WsSubscribeWorktreeSetupRpc,
    WsWorktreeSetupCancelRpc,
@@ -2627,10 +2627,10 @@ index d99edbf661..e7e5527941 100644
    WsVcsRefreshStatusRpc,
    WsGitRunStackedActionRpc,
 diff --git a/packages/contracts/src/settings.ts b/packages/contracts/src/settings.ts
-index 1941ee0162..d72a94261b 100644
+index f89b419f7b..f539f9e175 100644
 --- a/packages/contracts/src/settings.ts
 +++ b/packages/contracts/src/settings.ts
-@@ -1203,6 +1203,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
+@@ -1220,6 +1220,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
    "enableAgentBrowserAccess",
    "enableAgentDeviceAccess",
    "enableDirenvEnvironment",
@@ -2638,7 +2638,7 @@ index 1941ee0162..d72a94261b 100644
    "textGenerationModelSelection",
    "threadTitleInstructions",
    "sourceControlWriterModelSelection",
-@@ -1242,6 +1243,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
+@@ -1259,6 +1260,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
    enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
    enableAgentDeviceAccess: Schema.optionalKey(Schema.Boolean),
    enableDirenvEnvironment: Schema.optionalKey(Schema.Boolean),
@@ -2646,7 +2646,7 @@ index 1941ee0162..d72a94261b 100644
    textGenerationModelSelection: Schema.optionalKey(ModelSelection),
    threadTitleInstructions: Schema.optionalKey(TrimmedString),
    sourceControlWriterModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
-@@ -1478,11 +1480,13 @@ export const ServerSettings = Schema.Struct({
+@@ -1495,11 +1497,13 @@ export const ServerSettings = Schema.Struct({
  
    enableAgentDeviceAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
    /**
@@ -2663,7 +2663,7 @@ index 1941ee0162..d72a94261b 100644
    /** Enabling the Device panel must not grant providers device control. */
    enableDeviceSupport: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
    deviceOnboardingCompleted: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-@@ -1948,6 +1952,7 @@ export const ServerSettingsPatch = Schema.Struct({
+@@ -1965,6 +1969,7 @@ export const ServerSettingsPatch = Schema.Struct({
    ),
    enableAgentDeviceAccess: Schema.optionalKey(Schema.Boolean),
    enableDirenvEnvironment: Schema.optionalKey(Schema.Boolean),

@@ -1,7 +1,7 @@
-From 150c293cb2a4fb1ed8bcadbb2f6b8667084855a4 Mon Sep 17 00:00:00 2001
+From f88020003aafea2747e5057164af7ea5eeb1bc55 Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.com.br>
 Date: Fri, 30 Oct 2026 07:59:53 -0300
-Subject: [PATCH 04/14] fix(acp): registry agents resolve their binary on the
+Subject: [PATCH 04/15] fix(acp): registry agents resolve their binary on the
  direnv PATH
 
 The registry resolved the agent binary before the direnv environment was applied, so tools the

@@ -19,7 +19,7 @@
 }:
 
 let
-  version = "0.1.12";
+  version = "0.1.13";
 
   browser = chromium;
   browserProfileName = "t3-nix-${baseNameOf (toString browser.browser)}";
@@ -28,7 +28,7 @@ let
     owner = "pingdotgg";
     repo = "t3code";
     tag = "v${version}";
-    hash = "sha256-BeeKQGuTSeOejhzIFzpFLhVjuVRIc7eToWzGrHGNJqc=";
+    hash = "sha256-Frk9YQmkR5MrIo0+eMmYqFkit/Y2tf3JkOXy1c6srbs=";
   };
 
   patches = [
@@ -46,6 +46,7 @@ let
     ./patches/0012-feat-server-Git-hooks-start-with-the-project-s-diren.patch
     ./patches/0013-feat-choose-the-flake-dev-shell-a-project-s-direnv-e.patch
     ./patches/0014-feat-server-the-host-can-manage-the-agents-memory.patch
+    ./patches/0015-fix-server-agents-get-the-.envrc-PATH-after-the-serv.patch
   ];
 
   captureHelpers = lib.genAttrs [ "kde" "hyprland" ] (
@@ -252,7 +253,7 @@ let
     cargoDeps = rustPlatform.fetchCargoVendor {
       inherit src;
       sourceRoot = "${src.name}/native/resource-monitor";
-      hash = "sha256-deTy3FFcOwhxZnEbWDXFGVFFoKUex434ADJQtchVzbs=";
+      hash = "sha256-QartZALjE2BxgfKcV3CJjtG6oSNE/Vcbz2ESx1UrRbk=";
     };
   };
 
