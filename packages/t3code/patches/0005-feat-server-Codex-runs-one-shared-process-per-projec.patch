@@ -1,7 +1,7 @@
-From efb03b162c79dad5f6799819fcde974b7422929b Mon Sep 17 00:00:00 2001
+From dc3b0cc66fbbfe1117567ed46a97140109920020 Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.com.br>
 Date: Fri, 30 Oct 2026 07:59:53 -0300
-Subject: [PATCH 05/14] feat(server): Codex runs one shared process per project
+Subject: [PATCH 05/15] feat(server): Codex runs one shared process per project
 
 One provider process carries one environment, so sharing a Codex app-server across projects
 would give every project the first one's direnv environment. Derive the shared session per
@@ -69,10 +69,10 @@ index ac7cb9c714..20072f5556 100644
    Effect.gen(function* () {
      const orchestrator = yield* Orchestrator.OrchestratorV2;
 diff --git a/apps/server/src/orchestration-v2/Orchestrator.ts b/apps/server/src/orchestration-v2/Orchestrator.ts
-index 6d8245c81a..ed6af31973 100644
+index a51c669af9..0e3dbe28c9 100644
 --- a/apps/server/src/orchestration-v2/Orchestrator.ts
 +++ b/apps/server/src/orchestration-v2/Orchestrator.ts
-@@ -1772,13 +1772,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -1774,13 +1774,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
      readonly adapter: ProviderAdapter.ProviderAdapterV2["Service"];
      readonly providerInstanceId: ProviderInstanceId;
      readonly threadId: ThreadId;
@@ -89,7 +89,7 @@ index 6d8245c81a..ed6af31973 100644
                }),
              )
            : idAllocator.allocate.providerSession({
-@@ -3090,6 +3093,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -3092,6 +3095,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                adapter,
                providerInstanceId: queuedRun.providerInstanceId,
                threadId,
@@ -97,7 +97,7 @@ index 6d8245c81a..ed6af31973 100644
              }),
            ),
            Effect.mapError(
-@@ -6874,6 +6878,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -6883,6 +6887,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
              adapter: targetAdapter,
              providerInstanceId: input.modelSelection.instanceId,
              threadId: input.command.threadId,
@@ -105,7 +105,7 @@ index 6d8245c81a..ed6af31973 100644
            }),
          ));
        const targetProviderThreadBase: OrchestrationV2ProviderThread =
-@@ -8632,6 +8637,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -8645,6 +8650,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
              adapter,
              providerInstanceId: modelSelection.instanceId,
              threadId: command.threadId,
@@ -113,7 +113,7 @@ index 6d8245c81a..ed6af31973 100644
            }),
          ));
        const providerThreadId =
-@@ -9080,6 +9086,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9093,6 +9099,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            adapter,
            providerInstanceId: modelSelection.instanceId,
            threadId: command.threadId,
