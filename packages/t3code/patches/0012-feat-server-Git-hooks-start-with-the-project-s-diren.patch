@@ -1,6 +1,6 @@
-From b793df32cb29dbbc227b020c8d39748a2822b5ba Mon Sep 17 00:00:00 2001
-From: Otavio Salvador <otavio@ossystems.com.br>
-Date: Sun, 15 Nov 2026 03:01:10 -0300
+From 3caa9eb499eba19fba403ea21e235267b59bc629 Mon Sep 17 00:00:00 2001
+From: Otavio Salvador <otavio@ossystems.tech>
+Date: Sun, 6 Dec 2026 09:07:22 -0300
 Subject: [PATCH 12/15] feat(server): Git hooks start with the project's direnv
  environment
 
@@ -13,22 +13,22 @@ thread, the project, or the workspace root, and publishing a repository pushes w
 unapproved or failing .envrc runs Git without it, as before.
 ---
  apps/server/src/git/GitManager.test.ts        | 50 +++++++++++++++++++
- apps/server/src/git/GitManager.ts             | 24 +++++++--
+ apps/server/src/git/GitManager.ts             | 28 +++++++++--
  .../ProviderSessionManager.test.ts            |  1 +
  .../project/ProjectEnvironmentService.test.ts | 28 +++++++++++
  .../src/project/ProjectEnvironmentService.ts  | 44 +++++++++++++++-
  apps/server/src/server.ts                     | 18 ++++---
  .../SourceControlRepositoryService.ts         | 10 +++-
- apps/server/src/vcs/GitVcsDriver.ts           |  8 ++-
+ apps/server/src/vcs/GitVcsDriver.ts           |  4 ++
  apps/server/src/vcs/GitVcsDriverCore.ts       | 22 +++++---
  docs/user/project-settings.md                 |  5 +-
- 10 files changed, 188 insertions(+), 22 deletions(-)
+ 10 files changed, 189 insertions(+), 21 deletions(-)
 
 diff --git a/apps/server/src/git/GitManager.test.ts b/apps/server/src/git/GitManager.test.ts
-index 5411ffa38b..bf7ea8e8fb 100644
+index 771e1b2ab9..50ce896efc 100644
 --- a/apps/server/src/git/GitManager.test.ts
 +++ b/apps/server/src/git/GitManager.test.ts
-@@ -66,6 +66,7 @@ import * as SourceControlProviderRegistry from "../sourceControl/SourceControlPr
+@@ -68,6 +68,7 @@ import * as SourceControlProviderRegistry from "../sourceControl/SourceControlPr
  import * as ServerConfig from "../config.ts";
  import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
  import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
@@ -36,7 +36,7 @@ index 5411ffa38b..bf7ea8e8fb 100644
  import * as PullRequestService from "../pullRequest/PullRequestService.ts";
  import * as SqlitePersistence from "../persistence/Sqlite.ts";
  import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
-@@ -660,6 +661,7 @@ function makeManager(input?: {
+@@ -648,6 +649,7 @@ function makeManager(input?: {
    providers?: ReadonlyArray<ServerProvider>;
    serverSettings?: Parameters<typeof ServerSettings.layerTest>[0];
    setupScriptRunner?: ProjectSetupScriptRunner.ProjectSetupScriptRunner["Service"];
@@ -44,7 +44,7 @@ index 5411ffa38b..bf7ea8e8fb 100644
    gitConfigReads?: string[];
    gitCommands?: string[];
    gitSpawnGate?: {
-@@ -775,6 +777,11 @@ function makeManager(input?: {
+@@ -771,6 +773,11 @@ function makeManager(input?: {
        },
      ),
      layerServerSettings,
@@ -56,7 +56,7 @@ index 5411ffa38b..bf7ea8e8fb 100644
    ).pipe(
      Layer.provideMerge(layerSourceControlRegistry),
      Layer.provideMerge(layerVcsDriver),
-@@ -4354,6 +4361,49 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
+@@ -2617,6 +2624,49 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
      }),
    );
  
@@ -103,14 +103,14 @@ index 5411ffa38b..bf7ea8e8fb 100644
 +    }),
 +  );
 +
-   it.effect("hands the branch base to the host when a failed first push is retried", () =>
+   it.effect("commits nothing when the checkout moves while the message is generated", () =>
      Effect.gen(function* () {
        const repoDir = yield* makeTempDir("t3code-git-manager-");
 diff --git a/apps/server/src/git/GitManager.ts b/apps/server/src/git/GitManager.ts
-index 32dd526cbd..026c69e5ca 100644
+index f108370876..fa280d2cc6 100644
 --- a/apps/server/src/git/GitManager.ts
 +++ b/apps/server/src/git/GitManager.ts
-@@ -86,6 +86,7 @@ import {
+@@ -88,6 +88,7 @@ import {
  } from "../textGeneration/TextGenerationPresets.ts";
  import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
  import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
@@ -118,7 +118,7 @@ index 32dd526cbd..026c69e5ca 100644
  import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
  import * as PullRequestService from "../pullRequest/PullRequestService.ts";
  import { createdPullRequestKey } from "./linkCreatedPullRequest.ts";
-@@ -856,6 +857,9 @@ export const make = Effect.gen(function* () {
+@@ -931,6 +932,9 @@ export const make = Effect.gen(function* () {
    const pullRequests = yield* PullRequestService.PullRequestService;
    const threads = yield* ProjectionStore.ProjectionStoreV2;
    const projects = yield* ProjectStore.ProjectStoreV2;
@@ -128,26 +128,31 @@ index 32dd526cbd..026c69e5ca 100644
    const projectSettingsFor = Effect.fnUntraced(function* (input: {
      readonly cwd: string;
      readonly threadId?: ThreadId | undefined;
-@@ -961,8 +965,9 @@ export const make = Effect.gen(function* () {
+@@ -1036,9 +1040,13 @@ export const make = Effect.gen(function* () {
    const pushCurrentBranch = Effect.fn("GitManager.pushCurrentBranch")(function* (
      cwd: string,
      branch: string | null,
+-    expectedBranch?: string,
++    expectedBranch: string | undefined,
 +    env: NodeJS.ProcessEnv | undefined,
    ) {
--    const result = yield* gitCore.pushCurrentBranch(cwd, branch);
-+    const result = yield* gitCore.pushCurrentBranch(cwd, branch, env ? { env } : undefined);
+-    const result = yield* gitCore.pushCurrentBranch(cwd, branch, { expectedBranch });
++    const result = yield* gitCore.pushCurrentBranch(cwd, branch, {
++      expectedBranch,
++      ...(env ? { env } : {}),
++    });
      if (result.status === "pushed" && result.branch) {
        yield* shareBranchBase(cwd, result.branch);
      }
-@@ -2669,6 +2674,7 @@ export const make = Effect.gen(function* () {
-     filePaths?: readonly string[],
+@@ -2871,6 +2879,7 @@ export const make = Effect.gen(function* () {
      progressReporter?: GitActionProgressReporter,
      actionId?: string,
+     expectedBranch?: string,
 +    env?: NodeJS.ProcessEnv,
    ) {
      const emit = (event: GitActionProgressPayload) =>
        progressReporter && actionId
-@@ -2766,6 +2772,7 @@ export const make = Effect.gen(function* () {
+@@ -2969,6 +2978,7 @@ export const make = Effect.gen(function* () {
            ...(!preResolvedSuggestion && customCommit ? { unverified: true } : {}),
          },
          ...(commitProgress ? { progress: commitProgress } : {}),
@@ -155,7 +160,7 @@ index 32dd526cbd..026c69e5ca 100644
        })
        .pipe(Effect.catchTags({ GitNothingToCommitError: () => Effect.succeed(null) }));
      if (!committed) {
-@@ -3160,8 +3167,13 @@ export const make = Effect.gen(function* () {
+@@ -3396,8 +3406,13 @@ export const make = Effect.gen(function* () {
        );
        yield* requireApprovedPushHooks(input.cwd, status.branch);
      }
@@ -165,12 +170,12 @@ index 32dd526cbd..026c69e5ca 100644
 +        ? yield* projectEnvironment.value.commandEnvironment(input)
 +        : undefined;
      const push = needsPush
--      ? yield* pushCurrentBranch(input.cwd, status.branch).pipe(
-+      ? yield* pushCurrentBranch(input.cwd, status.branch, hookEnv).pipe(
+-      ? yield* pushCurrentBranch(input.cwd, status.branch, input.headBranch).pipe(
++      ? yield* pushCurrentBranch(input.cwd, status.branch, input.headBranch, hookEnv).pipe(
            Effect.mapError(
              (cause) =>
                pushHooksUnapproved(status.branch ?? "HEAD", cause) ??
-@@ -4306,6 +4318,11 @@ export const make = Effect.gen(function* () {
+@@ -4764,6 +4779,11 @@ export const make = Effect.gen(function* () {
  
          const currentBranch = branchStep.name ?? initialStatus.branch;
          const commitAction = isCommitAction(input.action) ? input.action : null;
@@ -182,28 +187,27 @@ index 32dd526cbd..026c69e5ca 100644
          const changeRequestTerms = wantsPr ? yield* changeRequestTermsFor(input.cwd) : null;
          // A stale or missing origin/HEAD hides the default branch from status, so check here
          // before anything is committed or pushed to it.
-@@ -4330,6 +4347,7 @@ export const make = Effect.gen(function* () {
-                   input.filePaths,
+@@ -4789,6 +4809,7 @@ export const make = Effect.gen(function* () {
                    options?.progressReporter,
                    progress.actionId,
+                   stepBranch,
 +                  hookEnv,
                  ),
                ),
              )
-@@ -4344,7 +4362,7 @@ export const make = Effect.gen(function* () {
-               })
-               .pipe(
-                 Effect.tap(() => Ref.set(currentPhase, Option.some("push"))),
--                Effect.flatMap(() => pushCurrentBranch(input.cwd, currentBranch)),
-+                Effect.flatMap(() => pushCurrentBranch(input.cwd, currentBranch, hookEnv)),
+@@ -4810,6 +4831,7 @@ export const make = Effect.gen(function* () {
+                     currentBranch,
+                     // The request is opened for the pushed branch, so push it by name.
+                     stepBranch ?? (wantsPr ? (currentBranch ?? undefined) : undefined),
++                    hookEnv,
+                   ),
+                 ),
                )
-           : { status: "skipped_not_requested" as const };
- 
 diff --git a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
-index dd1c302d84..fbedda8738 100644
+index cec387e1b2..36c4b9ec21 100644
 --- a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
 +++ b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
-@@ -6234,6 +6234,7 @@ function runDirenvScenario(
+@@ -5351,6 +5351,7 @@ function runDirenvScenario(
              approve: () => Effect.die("unused"),
              prepare: () => Effect.succeed(true),
              enabled: () => Effect.succeed(true),
@@ -334,10 +338,10 @@ index 34a5a20008..8791fd3dd5 100644
  
  export const layer = Layer.effect(ProjectEnvironmentService, make());
 diff --git a/apps/server/src/server.ts b/apps/server/src/server.ts
-index 28282c5586..54fc617a65 100644
+index ae971389b2..64361ef91f 100644
 --- a/apps/server/src/server.ts
 +++ b/apps/server/src/server.ts
-@@ -476,9 +476,18 @@ const layerIssueService = Layer.merge(IssueService.layer, IssueTrackerConnection
+@@ -492,9 +492,18 @@ const layerIssueService = Layer.merge(IssueService.layer, IssueTrackerConnection
  // One instance serves MCP link calls and refreshes snapshots on thread events.
  const layerThreadIssueService = ThreadIssueService.layer;
  
@@ -356,7 +360,7 @@ index 28282c5586..54fc617a65 100644
    Layer.provideMerge(RuntimeLayer.layerProjectSetupScriptRunner),
    Layer.provideMerge(WorktreeSetupTracker.layer),
    Layer.provideMerge(GitVcsDriver.layer),
-@@ -497,6 +506,7 @@ const layerGitWorkflow = GitWorkflowService.layer.pipe(
+@@ -513,6 +522,7 @@ const layerGitWorkflow = GitWorkflowService.layer.pipe(
  );
  
  const layerSourceControlRepositoryService = SourceControlRepositoryService.layer.pipe(
@@ -364,7 +368,7 @@ index 28282c5586..54fc617a65 100644
    Layer.provideMerge(GitVcsDriver.layer),
    Layer.provideMerge(layerSourceControlProviderRegistry),
  );
-@@ -658,13 +668,7 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
+@@ -674,13 +684,7 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
        Layer.provide(RuntimeLayer.layerProjectService),
      ),
    ),
@@ -380,7 +384,7 @@ index 28282c5586..54fc617a65 100644
    Layer.provide(layerTaskFolders),
    Layer.provide(layerScheduledTaskWebhookOrigin),
 diff --git a/apps/server/src/sourceControl/SourceControlRepositoryService.ts b/apps/server/src/sourceControl/SourceControlRepositoryService.ts
-index 49a9edfdde..a1d8b4902d 100644
+index 1f7631487b..c1024343f7 100644
 --- a/apps/server/src/sourceControl/SourceControlRepositoryService.ts
 +++ b/apps/server/src/sourceControl/SourceControlRepositoryService.ts
 @@ -3,6 +3,7 @@ import * as Duration from "effect/Duration";
@@ -398,8 +402,8 @@ index 49a9edfdde..a1d8b4902d 100644
 +import * as ProjectEnvironmentService from "../project/ProjectEnvironmentService.ts";
  import * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
  import * as SourceControlProviderRegistry from "./SourceControlProviderRegistry.ts";
- import * as HostProcess from "@t3tools/shared/HostProcess";
-@@ -204,6 +206,9 @@ export const make = Effect.gen(function* () {
+ import { sourceControlDefinitions } from "./sourceControlDefinitions.ts";
+@@ -260,6 +262,9 @@ export const make = Effect.gen(function* () {
    const config = yield* ServerConfig.ServerConfig;
    const fileSystem = yield* FileSystem.FileSystem;
    const git = yield* GitVcsDriver.GitVcsDriver;
@@ -409,7 +413,7 @@ index 49a9edfdde..a1d8b4902d 100644
    const path = yield* Path.Path;
    const providers = yield* SourceControlProviderRegistry.SourceControlProviderRegistry;
  
-@@ -568,8 +573,11 @@ export const make = Effect.gen(function* () {
+@@ -629,8 +634,11 @@ export const make = Effect.gen(function* () {
          };
        }
  
@@ -423,10 +427,10 @@ index 49a9edfdde..a1d8b4902d 100644
            Effect.mapError(
              (cause) =>
 diff --git a/apps/server/src/vcs/GitVcsDriver.ts b/apps/server/src/vcs/GitVcsDriver.ts
-index 7e97f29a82..f1c00003a8 100644
+index c7830b48fb..57ed914836 100644
 --- a/apps/server/src/vcs/GitVcsDriver.ts
 +++ b/apps/server/src/vcs/GitVcsDriver.ts
-@@ -195,6 +195,8 @@ export interface GitCommitOptions {
+@@ -203,6 +203,8 @@ export interface GitCommitOptions {
      /** The caller has not run `prepareCommitContext`, so an empty result must keep the index. */
      readonly unverified?: boolean;
    };
@@ -435,74 +439,70 @@ index 7e97f29a82..f1c00003a8 100644
  }
  
  export interface GitDeleteLocalBranchInput {
-@@ -447,7 +449,11 @@ export class GitVcsDriver extends Context.Service<
-     readonly pushCurrentBranch: (
-       cwd: string,
-       fallbackBranch: string | null,
--      options?: { readonly remoteName?: string | null },
-+      options?: {
-+        readonly remoteName?: string | null;
+@@ -472,6 +474,8 @@ export class GitVcsDriver extends Context.Service<
+         readonly remoteName?: string | null;
+         /** Fails, pushing nothing, when the checkout is on another branch. */
+         readonly expectedBranch?: string | undefined;
 +        /** Extra variables for `git push`, which its hooks inherit. */
 +        readonly env?: NodeJS.ProcessEnv;
-+      },
+       },
      ) => Effect.Effect<GitPushResult, GitCommandError>;
      /** The hooks a push from `cwd` would run now; null when it would run none. */
-     readonly pushHooks: (cwd: string) => Effect.Effect<PushHooks | null, GitCommandError>;
 diff --git a/apps/server/src/vcs/GitVcsDriverCore.ts b/apps/server/src/vcs/GitVcsDriverCore.ts
-index 20e31077f4..365deadafd 100644
+index 3c59ce5436..946c1727de 100644
 --- a/apps/server/src/vcs/GitVcsDriverCore.ts
 +++ b/apps/server/src/vcs/GitVcsDriverCore.ts
-@@ -4307,6 +4307,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
-       maxOutputBytes: REVIEW_METADATA_MAX_OUTPUT_BYTES,
-       ...onlyPathspecStdin,
-       ...(options?.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
-+      ...(options?.env !== undefined ? { env: options.env } : {}),
-       ...(progress ? { progress } : {}),
-     }).pipe(Effect.asVoid);
-     if (partialCommitPaths) {
-@@ -4476,6 +4477,11 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
-       });
-     }
- 
+@@ -4728,6 +4728,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
+             maxOutputBytes: REVIEW_METADATA_MAX_OUTPUT_BYTES,
+             stdin: selection?.stdin,
+             ...(options?.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
++            ...(options?.env !== undefined ? { env: options.env } : {}),
+             ...(progress ? { progress } : {}),
+           });
+           return { selection, result };
+@@ -5032,6 +5033,11 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
+     // The branch read above is compared and pushed by its own ref, so a checkout that changes
+     // meanwhile cannot send, or vouch for, another branch's commits.
+     const source = details.branch ? `refs/heads/${details.branch}` : "HEAD";
 +    const pushOptions = {
 +      timeoutMs: null,
 +      pushes: true,
 +      ...(options?.env !== undefined ? { env: options.env } : {}),
 +    };
-     const requestedRemoteName = options?.remoteName?.trim() || null;
+     // Callers pass exact Git remote names; trim() would strip Unicode whitespace Git allows.
+     const requestedRemoteName = options?.remoteName || null;
      if (requestedRemoteName) {
-       const publishBranch = resolvePublishBranchName(branch, requestedRemoteName);
-@@ -4483,7 +4489,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
+@@ -5040,7 +5046,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
          "GitVcsDriver.pushCurrentBranch.pushWithRequestedRemote",
          cwd,
-         ["push", "--", requestedRemoteName, `HEAD:refs/heads/${publishBranch}`],
+         ["push", "--", requestedRemoteName, `${source}:refs/heads/${publishBranch}`],
 -        { timeoutMs: null, pushes: true },
 +        pushOptions,
        );
        return {
          status: "pushed" as const,
-@@ -4600,7 +4606,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
+@@ -5158,7 +5164,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
            : "GitVcsDriver.pushCurrentBranch.pushWithUpstream",
          cwd,
-         ["push", "--", remoteName, `HEAD:refs/heads/${publishBranch}`],
+         ["push", "--", remoteName, `${source}:refs/heads/${publishBranch}`],
 -        { timeoutMs: null, pushes: true },
 +        pushOptions,
        );
        return {
          status: "pushed" as const,
-@@ -4615,7 +4621,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
+@@ -5173,7 +5179,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
          "GitVcsDriver.pushCurrentBranch.pushUpstream",
          cwd,
-         ["push", "--", destination.remoteName, `HEAD:refs/heads/${destination.branchName}`],
+         ["push", "--", destination.remoteName, `${source}:refs/heads/${destination.branchName}`],
 -        { timeoutMs: null, pushes: true },
 +        pushOptions,
        );
        return {
          status: "pushed" as const,
-@@ -4630,10 +4636,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
-       };
+@@ -5199,10 +5205,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
+         detail: `Could not resolve where to push ${options.expectedBranch}. Nothing was pushed.`,
+       });
      }
- 
 -    yield* executeGitWithStableDiagnostics("GitVcsDriver.pushCurrentBranch.push", cwd, ["push"], {
 -      timeoutMs: null,
 -      pushes: true,
@@ -517,10 +517,10 @@ index 20e31077f4..365deadafd 100644
        status: "pushed" as const,
        branch,
 diff --git a/docs/user/project-settings.md b/docs/user/project-settings.md
-index 08b2b29dd0..6d38b1022c 100644
+index 41e357da34..003d3f0906 100644
 --- a/docs/user/project-settings.md
 +++ b/docs/user/project-settings.md
-@@ -46,8 +46,9 @@ Enable automatic cleanup in **Settings → Worktrees → Cleanup** (off by defau
+@@ -48,8 +48,9 @@ Enable automatic cleanup in **Settings → Worktrees → Cleanup** (off by defau
  
  ## Project environments with direnv
  

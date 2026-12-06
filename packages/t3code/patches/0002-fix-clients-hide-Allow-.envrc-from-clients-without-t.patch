@@ -1,6 +1,6 @@
-From 748c33788ea8b202fba7dce84bb9b738ab649741 Mon Sep 17 00:00:00 2001
-From: Otavio Salvador <otavio@ossystems.com.br>
-Date: Sun, 11 Oct 2026 22:52:05 -0300
+From d6ca28dd615979f78c36c5289a5f76f6bc0f6e7d Mon Sep 17 00:00:00 2001
+From: Otavio Salvador <otavio@ossystems.tech>
+Date: Sun, 6 Dec 2026 09:00:09 -0300
 Subject: [PATCH 02/15] fix(clients): hide Allow .envrc from clients without
  the operate grant
 
@@ -11,15 +11,15 @@ the command's permission for the thread's environment and stay hidden
 without the grant; the warning itself still shows.
 ---
  .../src/features/threads/thread-work-log.tsx      |  3 +++
- .../src/components/chat/TimelineWorkEntryRow.tsx  |  6 ++++++
+ .../src/components/chat/TimelineWorkEntryRow.tsx  |  5 +++++
  .../src/state/commandPermissions.test.ts          | 15 +++++++++++++++
- 3 files changed, 24 insertions(+)
+ 3 files changed, 23 insertions(+)
 
 diff --git a/apps/mobile/src/features/threads/thread-work-log.tsx b/apps/mobile/src/features/threads/thread-work-log.tsx
-index d1389fe214..75a527c1d7 100644
+index 7a7adad51a..a47a75d27b 100644
 --- a/apps/mobile/src/features/threads/thread-work-log.tsx
 +++ b/apps/mobile/src/features/threads/thread-work-log.tsx
-@@ -890,6 +890,9 @@ function AllowDirenvButton(props: {
+@@ -951,6 +951,9 @@ function AllowDirenvButton(props: {
    const [state, setState] = useState<"idle" | "pending" | "allowed">(() =>
      allowedDirenvWarnings.has(props.warningId) ? "allowed" : "idle",
    );
@@ -30,18 +30,10 @@ index d1389fe214..75a527c1d7 100644
      <Pressable
        accessibilityRole="button"
 diff --git a/apps/web/src/components/chat/TimelineWorkEntryRow.tsx b/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
-index 5fe75c267b..a9b7b54b62 100644
+index 255c5c83a2..c7795e22c0 100644
 --- a/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
 +++ b/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
-@@ -13,6 +13,7 @@ import {
-   ThreadId,
- } from "@t3tools/contracts";
- import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-+import { useAtomValue } from "@effect/atom-react";
- import { Link } from "@tanstack/react-router";
- import { notificationChildThreadId } from "@t3tools/client-runtime/state/thread-execution";
- import {
-@@ -263,6 +264,11 @@ function AllowDirenvButton({
+@@ -329,6 +329,11 @@ function AllowDirenvButton({
    const [state, setState] = useState<"idle" | "pending" | "allowed">(() =>
      allowedDirenvWarnings.has(warningId) ? "allowed" : "idle",
    );
@@ -54,10 +46,10 @@ index 5fe75c267b..a9b7b54b62 100644
      event.stopPropagation();
      setState("pending");
 diff --git a/packages/client-runtime/src/state/commandPermissions.test.ts b/packages/client-runtime/src/state/commandPermissions.test.ts
-index a3b1861ca0..b5a08da7ea 100644
+index cc359d08fd..f1618cd773 100644
 --- a/packages/client-runtime/src/state/commandPermissions.test.ts
 +++ b/packages/client-runtime/src/state/commandPermissions.test.ts
-@@ -179,6 +179,21 @@ describe("command permissions", () => {
+@@ -122,6 +122,21 @@ describe("command permissions", () => {
      }),
    );
  
@@ -76,9 +68,9 @@ index a3b1861ca0..b5a08da7ea 100644
 +    }),
 +  );
 +
-   it.effect.each([WS_METHODS.serverCheckOtlpEndpoint, WS_METHODS.serverCheckSecretSource])(
-     "requires the destination settings grant for %s",
-     (method) =>
+   it.effect.each([
+     {
+       method: WS_METHODS.serverCheckSecretSource,
 -- 
 2.56.0
 

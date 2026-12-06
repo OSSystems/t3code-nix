@@ -1,4 +1,4 @@
-From f88020003aafea2747e5057164af7ea5eeb1bc55 Mon Sep 17 00:00:00 2001
+From 155781a138e179898ab7d5365cf6707055a7982f Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.com.br>
 Date: Fri, 30 Oct 2026 07:59:53 -0300
 Subject: [PATCH 04/15] fix(acp): registry agents resolve their binary on the
@@ -58,7 +58,7 @@ index 0000000000..14524e244f
 +  );
 +});
 diff --git a/packages/provider-acp-registry/src/server/adapter.ts b/packages/provider-acp-registry/src/server/adapter.ts
-index 8317e57bf4..faebb59ccd 100644
+index 14d6127ac5..7eb7c17fc3 100644
 --- a/packages/provider-acp-registry/src/server/adapter.ts
 +++ b/packages/provider-acp-registry/src/server/adapter.ts
 @@ -138,6 +138,29 @@ export function acpRegistryPromptFailure(agentId: string, cause: unknown) {

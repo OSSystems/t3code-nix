@@ -1,6 +1,6 @@
-From 8e33b56128cda625d25c035ec382e42a36058dd1 Mon Sep 17 00:00:00 2001
-From: Otavio Salvador <otavio@ossystems.com.br>
-Date: Fri, 30 Oct 2026 08:00:08 -0300
+From 5b86efdf9eed3318fb24a73d27fba3e64f31fa25 Mon Sep 17 00:00:00 2001
+From: Otavio Salvador <otavio@ossystems.tech>
+Date: Sun, 6 Dec 2026 09:03:24 -0300
 Subject: [PATCH 06/15] feat: approve a project's .envrc once and load it
  automatically
 
@@ -14,13 +14,14 @@ cannot be approved in the app.
 Agent sessions pick up an approved change by restarting, but only while the whole session is
 idle, so turns and background work in threads sharing the process are never cut off.
 ---
- .../src/features/threads/thread-work-log.tsx  |  55 ++--
+ .../src/features/threads/thread-work-log.tsx  |  54 +---
  apps/mobile/src/i18n/translations/de.json     |   6 +-
  apps/mobile/src/i18n/translations/en.json     |   6 +-
  apps/mobile/src/i18n/translations/es.json     |   6 +-
  apps/mobile/src/i18n/translations/fr.json     |   6 +-
  apps/mobile/src/i18n/translations/ja.json     |   6 +-
  apps/mobile/src/i18n/translations/ko.json     |   6 +-
+ apps/mobile/src/i18n/translations/pl.json     |   6 +-
  apps/mobile/src/i18n/translations/pt-BR.json  |   6 +-
  apps/mobile/src/i18n/translations/ru.json     |   6 +-
  apps/mobile/src/i18n/translations/sv.json     |   6 +-
@@ -43,6 +44,7 @@ idle, so turns and background work in threads sharing the process are never cut 
  apps/web/src/i18n/translations/fr.json        |   5 +-
  apps/web/src/i18n/translations/ja.json        |   5 +-
  apps/web/src/i18n/translations/ko.json        |   5 +-
+ apps/web/src/i18n/translations/pl.json        |   5 +-
  apps/web/src/i18n/translations/pt-BR.json     |   5 +-
  apps/web/src/i18n/translations/ru.json        |   5 +-
  apps/web/src/i18n/translations/sv.json        |   5 +-
@@ -57,7 +59,7 @@ idle, so turns and background work in threads sharing the process are never cut 
  packages/contracts/src/projectEnvironment.ts  |  57 +++-
  packages/contracts/src/rpc.ts                 |  24 +-
  packages/contracts/src/settings.ts            |  11 +-
- 43 files changed, 1398 insertions(+), 309 deletions(-)
+ 45 files changed, 1398 insertions(+), 319 deletions(-)
  create mode 100644 apps/mobile/src/state/projectEnvironment.ts
  create mode 100644 apps/server/src/project/ProjectEnvironmentService.test.ts
  create mode 100644 apps/server/src/project/ProjectEnvironmentService.ts
@@ -66,10 +68,10 @@ idle, so turns and background work in threads sharing the process are never cut 
  create mode 100644 packages/client-runtime/src/state/projectEnvironment.ts
 
 diff --git a/apps/mobile/src/features/threads/thread-work-log.tsx b/apps/mobile/src/features/threads/thread-work-log.tsx
-index 75a527c1d7..bd771177b3 100644
+index a47a75d27b..e6631a8a82 100644
 --- a/apps/mobile/src/features/threads/thread-work-log.tsx
 +++ b/apps/mobile/src/features/threads/thread-work-log.tsx
-@@ -36,7 +36,6 @@ import {
+@@ -37,7 +37,6 @@ import {
  } from "react";
  import {
    Animated as NativeAnimated,
@@ -77,25 +79,23 @@ index 75a527c1d7..bd771177b3 100644
    type ColorValue,
    Pressable,
    ScrollView,
-@@ -59,6 +58,10 @@ import * as DateTime from "effect/DateTime";
- import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+@@ -63,6 +62,8 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+ import { workspacePreparationRetryRunIds } from "@t3tools/client-runtime/state/turn-item-presentation";
  import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
  import { useAtomCommand } from "../../state/use-atom-command";
-+import { useThreadShell } from "../../state/entities";
-+import { useEnvironmentQuery } from "../../state/query";
 +import { appAtomRegistry } from "../../state/atom-registry";
 +import { projectEnvironment } from "../../state/projectEnvironment";
  import { toolActivityFaviconUrl } from "@t3tools/shared/favicon";
- import { isJavaScriptReplTool } from "@t3tools/shared/toolActivity";
  import { useMarkdownCodeHighlight } from "./markdownCodeHighlightState";
-@@ -876,53 +879,30 @@ function HighlightedCodeText({
+ import { highlightCommand, type HighlightedLines, withTokenStarts } from "../../lib/highlights";
+@@ -937,53 +938,29 @@ function ThreadReadWorkLogLink(props: {
+   );
+ }
  
- // Rows that aren't sign-in notices read this, so every row reads an atom.
- const NOT_SIGNED_IN = Atom.make(false);
 -/** Allows the thread's blocked `.envrc`; the next message loads it. */
 -// The work log remounts rows, so the outcome outlives the button.
 -const allowedDirenvWarnings = new Set<string>();
- 
+-
 -function AllowDirenvButton(props: {
 +/** Brings back the composer's review of the thread's blocked `.envrc`. */
 +function ReviewEnvrcButton(props: {
@@ -120,7 +120,7 @@ index 75a527c1d7..bd771177b3 100644
    return (
      <Pressable
        accessibilityRole="button"
--      accessibilityHint={gt("Loads the project's direnv environment with your next message.")}
+-      accessibilityHint={gt`Loads the project's direnv environment with your next message.`}
 -      disabled={state !== "idle"}
        hitSlop={6}
 -      onPress={async () => {
@@ -136,7 +136,7 @@ index 75a527c1d7..bd771177b3 100644
 -        }
 -        setState("idle");
 -        if (result._tag === "Success") {
--          Alert.alert(gt("Could not allow the .envrc"), result.value.error);
+-          Alert.alert(gt`Could not allow the .envrc`, result.value.error);
 -        }
 +      onPress={() => {
 +        projectEnvironment.reviewAgain(appAtomRegistry, target);
@@ -146,15 +146,15 @@ index 75a527c1d7..bd771177b3 100644
      >
        <Text className="font-t3-medium text-xs text-foreground">
 -        {state === "allowed"
--          ? gt("Allowed · applies to your next message")
+-          ? gt`Allowed · applies to your next message`
 -          : state === "pending"
--            ? gt("Allowing…")
--            : gt("Allow .envrc")}
+-            ? gt`Allowing…`
+-            : gt`Allow .envrc`}
 +        <T>Review .envrc</T>
        </Text>
      </Pressable>
    );
-@@ -1268,10 +1248,9 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
+@@ -1385,10 +1362,9 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
          <View className="shrink-0 flex-row items-center gap-px">
            {row.projectedItem.item.type === "system_notice" &&
            row.projectedItem.item.action?.type === "direnv.allow" ? (
@@ -167,241 +167,265 @@ index 75a527c1d7..bd771177b3 100644
            ) : null}
            {props.copied ? (
 diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
-index 4912d4feff..5c65a8d415 100644
+index a16c5388ec..7f7b5a392b 100644
 --- a/apps/mobile/src/i18n/translations/de.json
 +++ b/apps/mobile/src/i18n/translations/de.json
-@@ -4979,11 +4979,6 @@
-   "6dd1f458bcd6a2ea": "Wird neu erzeugt…",
-   "de30fdae5b3fea98": "Titel neu erzeugen",
-   "97d24138000f3db2": "Vorbereitung des Arbeitsbereichs wiederholen",
--  "24f627b483b69e9c": "Loads the project's direnv environment with your next message.",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "Nutzungslimit erreicht. Versuche es nach {resetTime} erneut.",
-   "5a2d803b3ea43f18": "Nutzungslimit erreicht.",
-   "d5365c5e28a18442": "{summary}: {message}",
-@@ -4996,6 +4991,7 @@
-   "1862ffb47bf6736c": "Doppeltippen, um alle Details anzuzeigen. Lange drücken zum Kopieren.",
-   "b2bb42d5ad881fd8": "{count, plural, one {Doppeltippen, um {count} Tool-Aufruf auszublenden.} other {Doppeltippen, um {count} Tool-Aufrufe auszublenden.}}",
-   "f2338bdac15becc2": "{count, plural, one {Doppeltippen, um {count} Tool-Aufruf anzuzeigen.} other {Doppeltippen, um {count} Tool-Aufrufe anzuzeigen.}}",
+@@ -12924,11 +12924,6 @@
+   "e42976095384db57": [["label"], ", ", ["summary"]],
+   "ae34c537dfc5679e": "Vom Anbieter verwalteter Agent",
+   "dcdf040dcbb09692": "Vorbereitung des Arbeitsbereichs wiederholen",
+-  "34ec733c2189fb9b": "Loads the project's direnv environment with your next message.",
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "63023e9894d35df8": [["summary"], ": ", ["message"]],
+   "7d74a624fd65f8a2": "Lange drücken zum Kopieren.",
+   "8657b4fbc05cc08e": "Google-Konto bestätigen",
+@@ -12958,6 +12953,7 @@
+       }
+     ]
+   ],
 +  "7b48305ed33b0247": "Review .envrc",
    "e7588632064e0364": "Kopiert",
    "83be7aade7ff6360": "Angemeldet",
    "ec21b232e0eacd4a": "Anmelden",
 diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
-index 96fdc76fa0..5a8214f3c5 100644
+index 769c8d66bc..7302d8f242 100644
 --- a/apps/mobile/src/i18n/translations/en.json
 +++ b/apps/mobile/src/i18n/translations/en.json
-@@ -4981,11 +4981,6 @@
-   "6dd1f458bcd6a2ea": "Regenerating…",
-   "de30fdae5b3fea98": "Regenerate title",
-   "97d24138000f3db2": "Retry workspace preparation",
--  "24f627b483b69e9c": "Loads the project's direnv environment with your next message.",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "Usage limit reached. Retry after {resetTime}.",
-   "5a2d803b3ea43f18": "Usage limit reached.",
-   "d5365c5e28a18442": "{summary}: {message}",
-@@ -4998,6 +4993,7 @@
-   "1862ffb47bf6736c": "Double tap to show full details. Long press to copy.",
-   "b2bb42d5ad881fd8": "{count, plural, one {Double tap to hide {count} tool call.} other {Double tap to hide {count} tool calls.}}",
-   "f2338bdac15becc2": "{count, plural, one {Double tap to show {count} tool call.} other {Double tap to show {count} tool calls.}}",
+@@ -12674,11 +12674,6 @@
+   "e42976095384db57": [["label"], ", ", ["summary"]],
+   "ae34c537dfc5679e": "Provider-managed agent",
+   "dcdf040dcbb09692": "Retry workspace preparation",
+-  "34ec733c2189fb9b": "Loads the project's direnv environment with your next message.",
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "63023e9894d35df8": [["summary"], ": ", ["message"]],
+   "7d74a624fd65f8a2": "Long press to copy.",
+   "8657b4fbc05cc08e": "Verify Google account",
+@@ -12708,6 +12703,7 @@
+       }
+     ]
+   ],
 +  "7b48305ed33b0247": "Review .envrc",
    "e7588632064e0364": "Copied",
    "83be7aade7ff6360": "Signed in",
    "ec21b232e0eacd4a": "Sign in",
 diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
-index 500c369b1e..a1ab244d8b 100644
+index c89a43a62c..71efcf1ae7 100644
 --- a/apps/mobile/src/i18n/translations/es.json
 +++ b/apps/mobile/src/i18n/translations/es.json
-@@ -4972,11 +4972,6 @@
-   "6dd1f458bcd6a2ea": "Regenerando…",
-   "de30fdae5b3fea98": "Regenerar título",
-   "97d24138000f3db2": "Reintentar la preparación del espacio de trabajo",
--  "24f627b483b69e9c": "Loads the project's direnv environment with your next message.",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "Se alcanzó el límite de uso. Vuelve a intentarlo después de {resetTime}.",
-   "5a2d803b3ea43f18": "Se alcanzó el límite de uso.",
-   "d5365c5e28a18442": "{summary}: {message}",
-@@ -4989,6 +4984,7 @@
-   "1862ffb47bf6736c": "Toca dos veces para mostrar los detalles completos. Mantén pulsado para copiar.",
-   "b2bb42d5ad881fd8": "{count, plural, one {Toca dos veces para ocultar {count} llamada a herramienta.} other {Toca dos veces para ocultar {count} llamadas a herramientas.}}",
-   "f2338bdac15becc2": "{count, plural, one {Toca dos veces para mostrar {count} llamada a herramienta.} other {Toca dos veces para mostrar {count} llamadas a herramientas.}}",
+@@ -12880,11 +12880,6 @@
+   "e42976095384db57": [["label"], ", ", ["summary"]],
+   "ae34c537dfc5679e": "Agente gestionado por el proveedor",
+   "dcdf040dcbb09692": "Reintentar la preparación del espacio de trabajo",
+-  "34ec733c2189fb9b": "Loads the project's direnv environment with your next message.",
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "63023e9894d35df8": [["summary"], ": ", ["message"]],
+   "7d74a624fd65f8a2": "Mantén pulsado para copiar.",
+   "8657b4fbc05cc08e": "Verificar cuenta de Google",
+@@ -12914,6 +12909,7 @@
+       }
+     ]
+   ],
 +  "7b48305ed33b0247": "Review .envrc",
    "e7588632064e0364": "Copiado",
    "83be7aade7ff6360": "Sesión iniciada",
    "ec21b232e0eacd4a": "Iniciar sesión",
 diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
-index 8fadf865b2..f755aca81d 100644
+index 5bb6bad96f..2faf1ac4de 100644
 --- a/apps/mobile/src/i18n/translations/fr.json
 +++ b/apps/mobile/src/i18n/translations/fr.json
-@@ -4973,11 +4973,6 @@
-   "6dd1f458bcd6a2ea": "Régénération…",
-   "de30fdae5b3fea98": "Régénérer le titre",
-   "97d24138000f3db2": "Relancer la préparation de l’espace de travail",
--  "24f627b483b69e9c": "Loads the project's direnv environment with your next message.",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "Limite d’utilisation atteinte. Réessayez après {resetTime}.",
-   "5a2d803b3ea43f18": "Limite d’utilisation atteinte.",
-   "d5365c5e28a18442": "{summary} : {message}",
-@@ -4990,6 +4985,7 @@
-   "1862ffb47bf6736c": "Touchez deux fois pour afficher tous les détails. Appuyez longuement pour copier.",
-   "b2bb42d5ad881fd8": "{count, plural, one {Touchez deux fois pour masquer {count} appel d’outil.} other {Touchez deux fois pour masquer {count} appels d’outils.}}",
-   "f2338bdac15becc2": "{count, plural, one {Touchez deux fois pour afficher {count} appel d’outil.} other {Touchez deux fois pour afficher {count} appels d’outils.}}",
+@@ -12930,11 +12930,6 @@
+   "e42976095384db57": [["label"], ", ", ["summary"]],
+   "ae34c537dfc5679e": "Agent géré par le fournisseur",
+   "dcdf040dcbb09692": "Relancer la préparation de l’espace de travail",
+-  "34ec733c2189fb9b": "Loads the project's direnv environment with your next message.",
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "63023e9894d35df8": [["summary"], " : ", ["message"]],
+   "7d74a624fd65f8a2": "Appuyez longuement pour copier.",
+   "8657b4fbc05cc08e": "Vérifier le compte Google",
+@@ -12964,6 +12959,7 @@
+       }
+     ]
+   ],
 +  "7b48305ed33b0247": "Review .envrc",
    "e7588632064e0364": "Copié",
    "83be7aade7ff6360": "Connecté",
    "ec21b232e0eacd4a": "Se connecter",
 diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
-index ed12ec2f3b..7f3f28f174 100644
+index 18dc8e601d..56b97c3f12 100644
 --- a/apps/mobile/src/i18n/translations/ja.json
 +++ b/apps/mobile/src/i18n/translations/ja.json
-@@ -4952,11 +4952,6 @@
-   "6dd1f458bcd6a2ea": "再生成しています…",
-   "de30fdae5b3fea98": "タイトルを再生成",
-   "97d24138000f3db2": "ワークスペースの準備を再試行",
--  "24f627b483b69e9c": "Loads the project's direnv environment with your next message.",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "使用量の上限に達しました。{resetTime} 以降に再試行してください。",
-   "5a2d803b3ea43f18": "使用量の上限に達しました。",
-   "d5365c5e28a18442": "{summary}: {message}",
-@@ -4969,6 +4964,7 @@
-   "1862ffb47bf6736c": "ダブルタップで詳細を表示します。長押しでコピーします。",
-   "b2bb42d5ad881fd8": "{count, plural, other {ダブルタップで {count} 件のツール呼び出しを非表示にします。}}",
-   "f2338bdac15becc2": "{count, plural, other {ダブルタップで {count} 件のツール呼び出しを表示します。}}",
+@@ -12203,11 +12203,6 @@
+   "e42976095384db57": [["label"], "、", ["summary"]],
+   "ae34c537dfc5679e": "プロバイダーが管理するエージェント",
+   "dcdf040dcbb09692": "ワークスペースの準備を再試行",
+-  "34ec733c2189fb9b": "Loads the project's direnv environment with your next message.",
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "63023e9894d35df8": [["summary"], ": ", ["message"]],
+   "7d74a624fd65f8a2": "長押しでコピーします。",
+   "8657b4fbc05cc08e": "Google アカウントを確認",
+@@ -12235,6 +12230,7 @@
+       }
+     ]
+   ],
 +  "7b48305ed33b0247": "Review .envrc",
    "e7588632064e0364": "コピーしました",
    "83be7aade7ff6360": "サインイン済み",
    "ec21b232e0eacd4a": "サインイン",
 diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
-index e27174451b..19f2f998ac 100644
+index d1b726d1b7..a5de447b11 100644
 --- a/apps/mobile/src/i18n/translations/ko.json
 +++ b/apps/mobile/src/i18n/translations/ko.json
-@@ -4957,11 +4957,6 @@
-   "6dd1f458bcd6a2ea": "다시 생성하는 중…",
-   "de30fdae5b3fea98": "제목 다시 생성",
-   "97d24138000f3db2": "작업 영역 준비 다시 시도",
--  "24f627b483b69e9c": "Loads the project's direnv environment with your next message.",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "사용량 한도에 도달했습니다. {resetTime} 후에 다시 시도하세요.",
-   "5a2d803b3ea43f18": "사용량 한도에 도달했습니다.",
-   "d5365c5e28a18442": "{summary}: {message}",
-@@ -4974,6 +4969,7 @@
-   "1862ffb47bf6736c": "두 번 탭하여 전체 세부 정보를 표시합니다. 길게 눌러 복사합니다.",
-   "b2bb42d5ad881fd8": "{count, plural, other {두 번 탭하여 도구 호출 {count}개를 숨깁니다.}}",
-   "f2338bdac15becc2": "{count, plural, other {두 번 탭하여 도구 호출 {count}개를 표시합니다.}}",
+@@ -12107,11 +12107,6 @@
+   "e42976095384db57": [["label"], ", ", ["summary"]],
+   "ae34c537dfc5679e": "제공자가 관리하는 에이전트",
+   "dcdf040dcbb09692": "작업 영역 준비 다시 시도",
+-  "34ec733c2189fb9b": "Loads the project's direnv environment with your next message.",
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "63023e9894d35df8": [["summary"], ": ", ["message"]],
+   "7d74a624fd65f8a2": "길게 눌러 복사합니다.",
+   "8657b4fbc05cc08e": "Google 계정 확인",
+@@ -12139,6 +12134,7 @@
+       }
+     ]
+   ],
 +  "7b48305ed33b0247": "Review .envrc",
    "e7588632064e0364": "복사됨",
    "83be7aade7ff6360": "로그인됨",
    "ec21b232e0eacd4a": "로그인",
+diff --git a/apps/mobile/src/i18n/translations/pl.json b/apps/mobile/src/i18n/translations/pl.json
+index bb407f11f8..eb39bb0bf2 100644
+--- a/apps/mobile/src/i18n/translations/pl.json
++++ b/apps/mobile/src/i18n/translations/pl.json
+@@ -13911,11 +13911,6 @@
+   "e42976095384db57": [["label"], ", ", ["summary"]],
+   "ae34c537dfc5679e": "Agent zarządzany przez dostawcę",
+   "dcdf040dcbb09692": "Ponów przygotowanie obszaru roboczego",
+-  "34ec733c2189fb9b": "Loads the project's direnv environment with your next message.",
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "63023e9894d35df8": [["summary"], ": ", ["message"]],
+   "7d74a624fd65f8a2": "Przytrzymaj, aby skopiować.",
+   "8657b4fbc05cc08e": "Zweryfikuj konto Google",
+@@ -13949,6 +13944,7 @@
+       }
+     ]
+   ],
++  "7b48305ed33b0247": "Review .envrc",
+   "e7588632064e0364": "Skopiowano",
+   "83be7aade7ff6360": "Zalogowano",
+   "ec21b232e0eacd4a": "Zaloguj się",
 diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
-index fa036a0f0d..d7d617e83f 100644
+index 9026f1ca81..f10327fcf1 100644
 --- a/apps/mobile/src/i18n/translations/pt-BR.json
 +++ b/apps/mobile/src/i18n/translations/pt-BR.json
-@@ -4973,11 +4973,6 @@
-   "6dd1f458bcd6a2ea": "Gerando novamente…",
-   "de30fdae5b3fea98": "Gerar título novamente",
-   "97d24138000f3db2": "Tentar preparar o workspace novamente",
--  "24f627b483b69e9c": "Loads the project's direnv environment with your next message.",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "Limite de uso atingido. Tente novamente após {resetTime}.",
-   "5a2d803b3ea43f18": "Limite de uso atingido.",
-   "d5365c5e28a18442": "{summary}: {message}",
-@@ -4990,6 +4985,7 @@
-   "1862ffb47bf6736c": "Toque duas vezes para mostrar os detalhes completos. Mantenha pressionado para copiar.",
-   "b2bb42d5ad881fd8": "{count, plural, one {Toque duas vezes para ocultar {count} chamada de ferramenta.} other {Toque duas vezes para ocultar {count} chamadas de ferramentas.}}",
-   "f2338bdac15becc2": "{count, plural, one {Toque duas vezes para mostrar {count} chamada de ferramenta.} other {Toque duas vezes para mostrar {count} chamadas de ferramentas.}}",
+@@ -12869,11 +12869,6 @@
+   "e42976095384db57": [["label"], ", ", ["summary"]],
+   "ae34c537dfc5679e": "Agente gerenciado pelo provedor",
+   "dcdf040dcbb09692": "Tentar preparar o workspace novamente",
+-  "34ec733c2189fb9b": "Loads the project's direnv environment with your next message.",
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "63023e9894d35df8": [["summary"], ": ", ["message"]],
+   "7d74a624fd65f8a2": "Mantenha pressionado para copiar.",
+   "8657b4fbc05cc08e": "Verificar conta Google",
+@@ -12903,6 +12898,7 @@
+       }
+     ]
+   ],
 +  "7b48305ed33b0247": "Review .envrc",
    "e7588632064e0364": "Copiado",
    "83be7aade7ff6360": "Conectado",
    "ec21b232e0eacd4a": "Entrar",
 diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
-index 44695eaaa7..81eb96a37d 100644
+index a656562e5b..e35ce5b6ea 100644
 --- a/apps/mobile/src/i18n/translations/ru.json
 +++ b/apps/mobile/src/i18n/translations/ru.json
-@@ -5051,11 +5051,6 @@
-   "6dd1f458bcd6a2ea": "Генерация…",
-   "de30fdae5b3fea98": "Сгенерировать название заново",
-   "97d24138000f3db2": "Повторить подготовку рабочей области",
--  "24f627b483b69e9c": "Loads the project's direnv environment with your next message.",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "Достигнут лимит использования. Повторите после {resetTime}.",
-   "5a2d803b3ea43f18": "Достигнут лимит использования.",
-   "d5365c5e28a18442": "{summary}: {message}",
-@@ -5068,6 +5063,7 @@
-   "1862ffb47bf6736c": "Дважды нажмите, чтобы показать подробности. Нажмите и удерживайте, чтобы скопировать.",
-   "b2bb42d5ad881fd8": "{count, plural, one {Дважды нажмите, чтобы скрыть {count} вызов инструмента.} few {Дважды нажмите, чтобы скрыть {count} вызова инструментов.} many {Дважды нажмите, чтобы скрыть {count} вызовов инструментов.} other {Дважды нажмите, чтобы скрыть {count} вызова инструментов.}}",
-   "f2338bdac15becc2": "{count, plural, one {Дважды нажмите, чтобы показать {count} вызов инструмента.} few {Дважды нажмите, чтобы показать {count} вызова инструментов.} many {Дважды нажмите, чтобы показать {count} вызовов инструментов.} other {Дважды нажмите, чтобы показать {count} вызова инструментов.}}",
+@@ -13698,11 +13698,6 @@
+   "e42976095384db57": [["label"], ", ", ["summary"]],
+   "ae34c537dfc5679e": "Агент под управлением провайдера",
+   "dcdf040dcbb09692": "Повторить подготовку рабочей области",
+-  "34ec733c2189fb9b": "Loads the project's direnv environment with your next message.",
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "63023e9894d35df8": [["summary"], ": ", ["message"]],
+   "7d74a624fd65f8a2": "Нажмите и удерживайте, чтобы скопировать.",
+   "8657b4fbc05cc08e": "Подтвердить аккаунт Google",
+@@ -13736,6 +13731,7 @@
+       }
+     ]
+   ],
 +  "7b48305ed33b0247": "Review .envrc",
    "e7588632064e0364": "Скопировано",
    "83be7aade7ff6360": "Вход выполнен",
    "ec21b232e0eacd4a": "Войти",
 diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
-index 2b88c051bc..50dc42f00b 100644
+index 8e20f0d91e..82fd5b79cf 100644
 --- a/apps/mobile/src/i18n/translations/sv.json
 +++ b/apps/mobile/src/i18n/translations/sv.json
-@@ -4979,11 +4979,6 @@
-   "6dd1f458bcd6a2ea": "Genererar om…",
-   "de30fdae5b3fea98": "Generera om titel",
-   "97d24138000f3db2": "Försök förbereda arbetsytan igen",
--  "24f627b483b69e9c": "Loads the project's direnv environment with your next message.",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "Användningsgränsen har nåtts. Försök igen efter {resetTime}.",
-   "5a2d803b3ea43f18": "Användningsgränsen har nåtts.",
-   "d5365c5e28a18442": "{summary}: {message}",
-@@ -4996,6 +4991,7 @@
-   "1862ffb47bf6736c": "Dubbeltryck för att visa alla detaljer. Tryck länge för att kopiera.",
-   "b2bb42d5ad881fd8": "{count, plural, one {Dubbeltryck för att dölja {count} verktygsanrop.} other {Dubbeltryck för att dölja {count} verktygsanrop.}}",
-   "f2338bdac15becc2": "{count, plural, one {Dubbeltryck för att visa {count} verktygsanrop.} other {Dubbeltryck för att visa {count} verktygsanrop.}}",
+@@ -12772,11 +12772,6 @@
+   "e42976095384db57": [["label"], ", ", ["summary"]],
+   "ae34c537dfc5679e": "Leverantörshanterad agent",
+   "dcdf040dcbb09692": "Försök förbereda arbetsytan igen",
+-  "34ec733c2189fb9b": "Loads the project's direnv environment with your next message.",
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "63023e9894d35df8": [["summary"], ": ", ["message"]],
+   "7d74a624fd65f8a2": "Tryck länge för att kopiera.",
+   "8657b4fbc05cc08e": "Verifiera Google-konto",
+@@ -12806,6 +12801,7 @@
+       }
+     ]
+   ],
 +  "7b48305ed33b0247": "Review .envrc",
    "e7588632064e0364": "Kopierat",
    "83be7aade7ff6360": "Inloggad",
    "ec21b232e0eacd4a": "Logga in",
 diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
-index c8570c1c25..09d675eda5 100644
+index 1c023ea000..b7c78ed13a 100644
 --- a/apps/mobile/src/i18n/translations/zh.json
 +++ b/apps/mobile/src/i18n/translations/zh.json
-@@ -4961,11 +4961,6 @@
-   "6dd1f458bcd6a2ea": "正在重新生成…",
-   "de30fdae5b3fea98": "重新生成标题",
-   "97d24138000f3db2": "重试准备工作区",
--  "24f627b483b69e9c": "Loads the project's direnv environment with your next message.",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "已达到用量限制。请在 {resetTime} 后重试。",
-   "5a2d803b3ea43f18": "已达到用量上限。",
-   "d5365c5e28a18442": "{summary}：{message}",
-@@ -4978,6 +4973,7 @@
-   "1862ffb47bf6736c": "轻点两下以显示完整详情。长按以复制。",
-   "b2bb42d5ad881fd8": "{count, plural, other {轻点两下以隐藏 {count} 个工具调用。}}",
-   "f2338bdac15becc2": "{count, plural, other {轻点两下以显示 {count} 个工具调用。}}",
+@@ -11812,11 +11812,6 @@
+   "e42976095384db57": [["label"], "，", ["summary"]],
+   "ae34c537dfc5679e": "由提供方管理的智能体",
+   "dcdf040dcbb09692": "重试准备工作区",
+-  "34ec733c2189fb9b": "Loads the project's direnv environment with your next message.",
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "63023e9894d35df8": [["summary"], "：", ["message"]],
+   "7d74a624fd65f8a2": "长按以复制。",
+   "8657b4fbc05cc08e": "验证 Google 账户",
+@@ -11844,6 +11839,7 @@
+       }
+     ]
+   ],
 +  "7b48305ed33b0247": "Review .envrc",
    "e7588632064e0364": "已复制",
    "83be7aade7ff6360": "已登录",
@@ -439,10 +463,10 @@ index 0000000000..5c3ad27ae0
 +    }),
 +});
 diff --git a/apps/server/src/auth/RpcAuthorization.ts b/apps/server/src/auth/RpcAuthorization.ts
-index 2af6b31711..a9b17fbcfc 100644
+index db787a9aa7..53c2e81a7b 100644
 --- a/apps/server/src/auth/RpcAuthorization.ts
 +++ b/apps/server/src/auth/RpcAuthorization.ts
-@@ -211,7 +211,8 @@ export const RPC_REQUIRED_SCOPES = {
+@@ -224,7 +224,8 @@ export const RPC_REQUIRED_SCOPES = {
    [WS_METHODS.vcsRefreshBranch]: AuthOrchestrationReadScope,
    [WS_METHODS.subscribeWorktreeSetup]: AuthOrchestrationReadScope,
    [WS_METHODS.worktreeSetupCancel]: AuthOrchestrationOperateScope,
@@ -453,10 +477,10 @@ index 2af6b31711..a9b17fbcfc 100644
    [WS_METHODS.vcsRefreshStatus]: AuthOrchestrationReadScope,
    [WS_METHODS.gitResolvePullRequest]: AuthOrchestrationReadScope,
 diff --git a/apps/server/src/observability/RpcInstrumentation.ts b/apps/server/src/observability/RpcInstrumentation.ts
-index f90d4f57d5..50d80f7da2 100644
+index 28829fd37a..23224a824d 100644
 --- a/apps/server/src/observability/RpcInstrumentation.ts
 +++ b/apps/server/src/observability/RpcInstrumentation.ts
-@@ -197,7 +197,8 @@ const RPC_AGGREGATES = {
+@@ -208,7 +208,8 @@ const RPC_AGGREGATES = {
    [WS_METHODS.projectsSearchContents]: "workspace",
    [WS_METHODS.projectsSearchEntries]: "workspace",
    [WS_METHODS.projectsWriteFile]: "workspace",
@@ -467,10 +491,10 @@ index f90d4f57d5..50d80f7da2 100644
    [WS_METHODS.projectsCreateNew]: "orchestration",
    [WS_METHODS.projectsCreateFromThread]: "orchestration",
 diff --git a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
-index d529889864..dd1c302d84 100644
+index ecf397b04f..cec387e1b2 100644
 --- a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
 +++ b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
-@@ -41,6 +41,7 @@ import { HttpServer } from "effect/http";
+@@ -43,6 +43,7 @@ import { HttpServer } from "effect/http";
  
  import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
  import * as DirenvEnvironment from "../provider/DirenvEnvironment.ts";
@@ -478,7 +502,7 @@ index d529889864..dd1c302d84 100644
  import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
  import * as ProjectService from "../project/ProjectService.ts";
  import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-@@ -691,7 +692,9 @@ function layerTest(input: {
+@@ -747,7 +748,9 @@ function layerTest(input: {
    readonly serverSettingsLayer?: ReturnType<typeof ServerSettings.layerTest>;
    readonly projectServiceLayer?: Layer.Layer<ProjectService.ProjectService>;
    readonly installationGateLayer?: Layer.Layer<ProviderInstallationGate.ProviderInstallationGate>;
@@ -489,7 +513,7 @@ index d529889864..dd1c302d84 100644
  }) {
    const layerConfiguredEventSink =
      input.flakyReleaseWrites !== undefined
-@@ -6172,12 +6175,30 @@ function runDirenvScenario(
+@@ -5289,12 +5292,30 @@ function runDirenvScenario(
        ProviderAdapter.ProviderAdapterV2SessionRuntime,
        ProviderSessionManager.ProviderSessionManagerV2Error
      >;
@@ -521,7 +545,7 @@ index d529889864..dd1c302d84 100644
      const loads = yield* Ref.make<
        ReadonlyArray<DirenvEnvironment.DirenvEnvironmentDiff | undefined>
      >([]);
-@@ -6187,13 +6208,35 @@ function runDirenvScenario(
+@@ -5304,13 +5325,35 @@ function runDirenvScenario(
      const direnvLayer = Layer.succeed(
        DirenvEnvironment.DirenvEnvironment,
        DirenvEnvironment.DirenvEnvironment.of({
@@ -563,7 +587,7 @@ index d529889864..dd1c302d84 100644
      );
      const beforeOpen = () =>
        Ref.update(openedWith, (current) => [
-@@ -6210,18 +6253,42 @@ function runDirenvScenario(
+@@ -5327,18 +5370,42 @@ function runDirenvScenario(
          providerInstanceId: modelSelection.instanceId,
          threadId,
        });
@@ -608,7 +632,7 @@ index d529889864..dd1c302d84 100644
        openedWith: yield* Ref.get(openedWith),
      };
    });
-@@ -6268,11 +6335,14 @@ it.effect(
+@@ -5385,11 +5452,14 @@ it.effect(
        const result = yield* runDirenvScenario(
          [
            { _tag: "Loaded", diff: before, changed: true },
@@ -624,7 +648,7 @@ index d529889864..dd1c302d84 100644
              const second = yield* open;
              assert.notStrictEqual(first, second);
            }),
-@@ -6280,7 +6350,178 @@ it.effect(
+@@ -5397,7 +5467,178 @@ it.effect(
        assert.equal(result.state.openCount, 2);
        assert.deepStrictEqual(result.openedWith, [before, after]);
        // The restart reuses the environment the check loaded instead of evaluating again.
@@ -805,18 +829,18 @@ index d529889864..dd1c302d84 100644
  );
  
 diff --git a/apps/server/src/orchestration-v2/ProviderSessionManager.ts b/apps/server/src/orchestration-v2/ProviderSessionManager.ts
-index 2631f50c2b..1e494b48cb 100644
+index 9957780080..906c337aaa 100644
 --- a/apps/server/src/orchestration-v2/ProviderSessionManager.ts
 +++ b/apps/server/src/orchestration-v2/ProviderSessionManager.ts
-@@ -56,6 +56,7 @@ import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.
- import * as ProjectService from "../project/ProjectService.ts";
- import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+@@ -70,6 +70,7 @@ import {
+ } from "../mcp/mcpEnvironmentReferences.ts";
+ import { readLoginShellVariables } from "../os-jank.ts";
  import * as DirenvEnvironment from "../provider/DirenvEnvironment.ts";
 +import * as ProjectEnvironmentService from "../project/ProjectEnvironmentService.ts";
  import * as ServerSettings from "../serverSettings.ts";
  import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
  import * as EffectOutbox from "./EffectOutbox.ts";
-@@ -570,17 +571,18 @@ export const layerWithOptions = (
+@@ -656,17 +657,18 @@ export const layerWithOptions = (
          );
        });
        const direnv = yield* Effect.serviceOption(DirenvEnvironment.DirenvEnvironment);
@@ -841,7 +865,7 @@ index 2631f50c2b..1e494b48cb 100644
              { cause },
            ).pipe(Effect.as(false)),
          ),
-@@ -616,7 +618,7 @@ export const layerWithOptions = (
+@@ -702,7 +704,7 @@ export const layerWithOptions = (
          DirenvEnvironment.setThreadDirenvEnvironment(threadId, preloaded);
          if (cwd === null) return null;
          if (preloaded !== undefined) return { cwd, diff: preloaded } as SessionDirenvEnvironment;
@@ -850,7 +874,7 @@ index 2631f50c2b..1e494b48cb 100644
          const result = yield* direnv.value.load(cwd);
          yield* Effect.annotateCurrentSpan({ "provider.direnv.result": result._tag });
          recordDirenvResult(threadId, result);
-@@ -625,15 +627,16 @@ export const layerWithOptions = (
+@@ -711,15 +713,16 @@ export const layerWithOptions = (
          return { cwd, diff } as SessionDirenvEnvironment;
        });
        /**
@@ -871,7 +895,7 @@ index 2631f50c2b..1e494b48cb 100644
            const previous = entry.direnv?.cwd === cwd ? loaded : undefined;
            const result = yield* direnv.value.load(cwd, previous);
            yield* Effect.annotateCurrentSpan({ "provider.direnv.refresh": result._tag });
-@@ -3378,16 +3381,45 @@ export const layerWithOptions = (
+@@ -3800,16 +3803,45 @@ export const layerWithOptions = (
                      cause: `Provider ${existing.runtime.driver} does not support attaching multiple app threads to one session.`,
                    });
                  }
@@ -927,7 +951,7 @@ index 2631f50c2b..1e494b48cb 100644
                    // Joining a shared session is a new session for this thread.
                    if (!attached) yield* agentScope.clear(input.threadId);
                    yield* ensureThreadAttached({
-@@ -3398,15 +3430,9 @@ export const layerWithOptions = (
+@@ -3820,15 +3852,9 @@ export const layerWithOptions = (
                    yield* touchActivity(input.providerSessionId);
                    return existing.exposedRuntime;
                  }
@@ -945,7 +969,7 @@ index 2631f50c2b..1e494b48cb 100644
 +                  "diff" in direnvRefresh && direnvCwd === cwd ? direnvRefresh.diff : undefined;
                }
  
-               const adapter = yield* registry.get(input.modelSelection.instanceId).pipe(
+               const adapter = yield* lookupAdapter(target);
 diff --git a/apps/server/src/project/ProjectEnvironmentService.test.ts b/apps/server/src/project/ProjectEnvironmentService.test.ts
 new file mode 100644
 index 0000000000..b4d766cd4f
@@ -1763,10 +1787,10 @@ index 2a88f05494..88ecd75fb5 100644
  
  export const layer = Layer.effect(DirenvEnvironment, make());
 diff --git a/apps/server/src/server.ts b/apps/server/src/server.ts
-index bc7b464d56..28282c5586 100644
+index a00e579077..ae971389b2 100644
 --- a/apps/server/src/server.ts
 +++ b/apps/server/src/server.ts
-@@ -119,6 +119,7 @@ import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
+@@ -129,6 +129,7 @@ import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
  import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
  import * as ProcessRunner from "./processRunner.ts";
  import * as DirenvEnvironment from "./provider/DirenvEnvironment.ts";
@@ -1774,7 +1798,7 @@ index bc7b464d56..28282c5586 100644
  import * as GitManager from "./git/GitManager.ts";
  import * as EnvironmentTheme from "./environmentTheme.ts";
  import * as Keybindings from "./keybindings.ts";
-@@ -657,6 +658,12 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
+@@ -673,6 +674,12 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
        Layer.provide(RuntimeLayer.layerProjectService),
      ),
    ),
@@ -1788,19 +1812,19 @@ index bc7b464d56..28282c5586 100644
    Layer.provide(UsageLimitSources.layerResetFallback),
    Layer.provide(layerTaskFolders),
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index b74b91d37e..0a3a870d95 100644
+index 1c59ff9665..1c97080025 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
-@@ -245,7 +245,7 @@ import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
+@@ -254,7 +254,7 @@ import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
  import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
- import * as ScratchThreadPromotion from "./project/ScratchThreadPromotion.ts";
+ import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
  import { mutateProjectWithClone } from "./project/ProjectMutation.ts";
 -import * as DirenvEnvironment from "./provider/DirenvEnvironment.ts";
 +import * as ProjectEnvironmentService from "./project/ProjectEnvironmentService.ts";
  import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
  import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
  import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
-@@ -1555,38 +1555,9 @@ export const layerWsRpc = (
+@@ -1647,38 +1647,9 @@ export const layerWsRpc = (
        const repositoryIdentityResolver =
          yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
        const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
@@ -1842,7 +1866,7 @@ index b74b91d37e..0a3a870d95 100644
        const agentSessionScanner = yield* AgentSessionScanner.AgentSessionScanner;
        const agentSessionImporter = yield* AgentSessionImporter.AgentSessionImporter;
        const checkpointDiffQuery = yield* CheckpointDiffQuery.CheckpointDiffQuery;
-@@ -3352,7 +3323,22 @@ export const layerWsRpc = (
+@@ -3572,7 +3543,22 @@ export const layerWsRpc = (
            worktreeSetupTracker
              .cancel(input.threadId)
              .pipe(Effect.map((cancelled) => ({ cancelled }))),
@@ -1867,32 +1891,25 @@ index b74b91d37e..0a3a870d95 100644
            vcsStatusBroadcaster.refreshStatus(input.cwd, { localOnly: input.localOnly ?? false }),
          [WS_METHODS.vcsPull]: (input) =>
 diff --git a/apps/web/src/components/chat/TimelineWorkEntryRow.tsx b/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
-index a9b7b54b62..b5a6865a28 100644
+index c7795e22c0..9c9c596ddc 100644
 --- a/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
 +++ b/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
-@@ -13,7 +13,6 @@ import {
-   ThreadId,
- } from "@t3tools/contracts";
- import { scopeThreadRef } from "@t3tools/client-runtime/environment";
--import { useAtomValue } from "@effect/atom-react";
- import { Link } from "@tanstack/react-router";
- import { notificationChildThreadId } from "@t3tools/client-runtime/state/thread-execution";
- import {
-@@ -60,9 +59,9 @@ import { Button, InlineButton } from "../ui/button";
- import { useAssetUrls } from "../../assets/assetUrls";
- import { observeResize } from "../../lib/observeResize";
- import { useThreadShell } from "../../state/entities";
+@@ -68,10 +68,9 @@ import { AsyncResult, Atom } from "effect/reactivity";
+ import { environmentPresentations } from "../../state/presentation";
+ import { orchestrationEnvironment } from "../../state/orchestration";
+ import { useLinkedEnvironments } from "../../state/peerLinks";
+-import { useEnvironmentQuerySelector } from "../../state/query";
 -import { threadEnvironment } from "../../state/threads";
 -import { useAtomCommand } from "../../state/use-atom-command";
 -import { toastManager } from "../ui/toast";
-+import { useEnvironmentQuery } from "../../state/query";
++import { useEnvironmentQuery, useEnvironmentQuerySelector } from "../../state/query";
 +import { appAtomRegistry } from "../../rpc/atomRegistry";
 +import { projectEnvironment } from "../../state/projectEnvironment";
- import {
-   threadReadTargetId,
-   threadReadTargetTitle,
-@@ -248,62 +247,26 @@ type WorkEntryRowProps = {
-   onContentReady?: (() => void) | undefined;
+ import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
+ import { cn } from "~/lib/utils";
+ import type { MessageResolver } from "~/i18n/messages";
+@@ -313,62 +312,26 @@ type WorkEntryRowProps = {
+   groupAnchorKey?: string;
  };
  
 -/** Allows the thread's blocked `.envrc`; the next message loads it. */
@@ -1939,7 +1956,7 @@ index a9b7b54b62..b5a6865a28 100644
 -    if (result._tag === "Success") {
 -      toastManager.add({
 -        type: "error",
--        title: gt("Could not allow the .envrc"),
+-        title: gt`Could not allow the .envrc`,
 -        description: result.value.error,
 -      });
 -    }
@@ -1956,15 +1973,15 @@ index a9b7b54b62..b5a6865a28 100644
        variant="ghost-muted"
      >
 -      {state === "allowed"
--        ? gt("Allowed · applies to your next message")
+-        ? gt`Allowed · applies to your next message`
 -        : state === "pending"
--          ? gt("Allowing…")
--          : gt("Allow .envrc")}
+-          ? gt`Allowing…`
+-          : gt`Allow .envrc`}
 +      <T>Review .envrc</T>
      </Button>
    );
  }
-@@ -771,7 +734,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
+@@ -867,7 +830,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
              </span>
            ) : null}
            {workEntry.warningAction?.type === "direnv.allow" && threadRef ? (
@@ -1974,235 +1991,258 @@ index a9b7b54b62..b5a6865a28 100644
          </>
        }
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index ba858d10b1..780c8eb27f 100644
+index 456da88226..c6060d0283 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -4488,10 +4488,6 @@
-   "918cd5477d0c0e9b": "Vollständige Nachricht anzeigen",
-   "513b0929ca7dde1b": "Tool-Eingabe\n{input}",
-   "c6e000ea79ae6a2b": "{status, select, inProgress {Thread „{title}“ wird gelesen} completed {Thread „{title}“ gelesen} failed {Thread „{title}“ konnte nicht gelesen werden} declined {Lesen von Thread „{title}“ abgelehnt} stopped {Lesen von Thread „{title}“ abgebrochen} other {Thread „{title}“ wird gelesen}}",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "Nutzungslimit erreicht. Versuche es nach {resetTime} erneut.",
-   "5a2d803b3ea43f18": "Nutzungslimit erreicht.",
-   "1afc4f46bc0675aa": "{label}, Tool-Aufruf fehlgeschlagen",
-@@ -4584,6 +4580,7 @@
+@@ -10927,10 +10927,6 @@
+       }
+     ]
+   ],
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "6c7a46304d5a10a9": ["Nutzungslimit erreicht. Versuche es nach ", ["resetTime"], " erneut."],
+   "1879b8ed43369156": "Nutzungslimit erreicht.",
+   "f6d3932712b66fe8": [["label"], ", Tool-Aufruf fehlgeschlagen"],
+@@ -11018,6 +11014,7 @@
        "c": "“ wird gelesen"
      }
    ],
 +  "7b48305ed33b0247": "Review .envrc",
+   "91aadfc843c600de": "Google-Konto bestätigen",
    "a2aaca7ff8310186": "Chat öffnen",
-   "a3048aaa541b7744": "Aktivität",
-   "4a3cbccb2beedeb0": "Bild",
+   "3a02a2fef4bc8115": "Aktivität",
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index e7bfd74d79..f45c28607d 100644
+index 3c90767b77..321e0285fb 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -4487,10 +4487,6 @@
-   "918cd5477d0c0e9b": "Show full message",
-   "513b0929ca7dde1b": "Tool input\n{input}",
-   "c6e000ea79ae6a2b": "{status, select, inProgress {Reading thread “{title}”} completed {Read thread “{title}”} failed {Failed to read thread “{title}”} declined {Declined to read thread “{title}”} stopped {Stopped reading thread “{title}”} other {Reading thread “{title}”}}",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "Usage limit reached. Retry after {resetTime}.",
-   "5a2d803b3ea43f18": "Usage limit reached.",
-   "1afc4f46bc0675aa": "{label}, tool call failed",
-@@ -4583,6 +4579,7 @@
+@@ -10631,10 +10631,6 @@
+       }
+     ]
+   ],
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "6c7a46304d5a10a9": ["Usage limit reached. Retry after ", ["resetTime"], "."],
+   "1879b8ed43369156": "Usage limit reached.",
+   "f6d3932712b66fe8": [["label"], ", tool call failed"],
+@@ -10722,6 +10718,7 @@
        "c": "”"
      }
    ],
 +  "7b48305ed33b0247": "Review .envrc",
+   "91aadfc843c600de": "Verify Google account",
    "a2aaca7ff8310186": "Open chat",
-   "a3048aaa541b7744": "Activity",
-   "4a3cbccb2beedeb0": "image",
+   "3a02a2fef4bc8115": "Activity",
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 395d1efe48..6b97abf9ec 100644
+index c4a5be4c1a..998e420491 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -4485,10 +4485,6 @@
-   "918cd5477d0c0e9b": "Mostrar el mensaje completo",
-   "513b0929ca7dde1b": "Entrada de la herramienta\n{input}",
-   "c6e000ea79ae6a2b": "{status, select, inProgress {Leyendo el hilo “{title}”} completed {Leyó el hilo “{title}”} failed {No se pudo leer el hilo “{title}”} declined {Se rechazó leer el hilo “{title}”} stopped {Se dejó de leer el hilo “{title}”} other {Leyendo el hilo “{title}”}}",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "Se alcanzó el límite de uso. Vuelve a intentarlo después de {resetTime}.",
-   "5a2d803b3ea43f18": "Se alcanzó el límite de uso.",
-   "1afc4f46bc0675aa": "{label}, falló la llamada a herramienta",
-@@ -4581,6 +4577,7 @@
+@@ -10788,10 +10788,6 @@
+       }
+     ]
+   ],
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "6c7a46304d5a10a9": [
+     "Se alcanzó el límite de uso. Vuelve a intentarlo después de ",
+     ["resetTime"],
+@@ -10883,6 +10879,7 @@
        "c": "”"
      }
    ],
 +  "7b48305ed33b0247": "Review .envrc",
+   "91aadfc843c600de": "Verificar cuenta de Google",
    "a2aaca7ff8310186": "Abrir chat",
-   "a3048aaa541b7744": "Actividad",
-   "4a3cbccb2beedeb0": "imagen",
+   "3a02a2fef4bc8115": "Actividad",
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index b03f6156af..e433d214ff 100644
+index c94eed93b0..86c4575544 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -4486,10 +4486,6 @@
-   "918cd5477d0c0e9b": "Afficher le message complet",
-   "513b0929ca7dde1b": "Entrée de l’outil\n{input}",
-   "c6e000ea79ae6a2b": "{status, select, inProgress {Lecture du fil « {title} »} completed {Fil « {title} » lu} failed {Impossible de lire le fil « {title} »} declined {Refus de lire le fil « {title} »} stopped {Arrêt de la lecture du fil « {title} »} other {Lecture du fil « {title} »}}",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "Limite d’utilisation atteinte. Réessayez après {resetTime}.",
-   "5a2d803b3ea43f18": "Limite d’utilisation atteinte.",
-   "1afc4f46bc0675aa": "{label}, échec de l’appel d’outil",
-@@ -4582,6 +4578,7 @@
+@@ -10869,10 +10869,6 @@
+       }
+     ]
+   ],
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "6c7a46304d5a10a9": ["Limite d’utilisation atteinte. Réessayez après ", ["resetTime"], "."],
+   "1879b8ed43369156": "Limite d’utilisation atteinte.",
+   "f6d3932712b66fe8": [["label"], ", échec de l’appel d’outil"],
+@@ -10960,6 +10956,7 @@
        "c": " »"
      }
    ],
 +  "7b48305ed33b0247": "Review .envrc",
+   "91aadfc843c600de": "Vérifier le compte Google",
    "a2aaca7ff8310186": "Ouvrir la discussion",
-   "a3048aaa541b7744": "Activité",
-   "4a3cbccb2beedeb0": "image",
+   "3a02a2fef4bc8115": "Activité",
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index d94e7e9ea0..6f8fed9d3a 100644
+index 94acdd8e24..b5789507e1 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -4475,10 +4475,6 @@
-   "918cd5477d0c0e9b": "メッセージ全体を表示",
-   "513b0929ca7dde1b": "ツールの入力\n{input}",
-   "c6e000ea79ae6a2b": "{status, select, inProgress {スレッド「{title}」を読み取っています} completed {スレッド「{title}」を読み取りました} failed {スレッド「{title}」を読み取れませんでした} declined {スレッド「{title}」の読み取りは拒否されました} stopped {スレッド「{title}」の読み取りを中止しました} other {スレッド「{title}」を読み取っています}}",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "使用量の上限に達しました。{resetTime} 以降に再試行してください。",
-   "5a2d803b3ea43f18": "使用量の上限に達しました。",
-   "1afc4f46bc0675aa": "{label}、ツール呼び出しに失敗しました",
-@@ -4571,6 +4567,7 @@
+@@ -10305,10 +10305,6 @@
+       }
+     ]
+   ],
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "6c7a46304d5a10a9": ["使用量の上限に達しました。", ["resetTime"], " 以降に再試行してください。"],
+   "1879b8ed43369156": "使用量の上限に達しました。",
+   "f6d3932712b66fe8": [["label"], "、ツール呼び出しに失敗しました"],
+@@ -10396,6 +10392,7 @@
        "c": "」を読み取っています"
      }
    ],
 +  "7b48305ed33b0247": "Review .envrc",
+   "91aadfc843c600de": "Google アカウントを確認",
    "a2aaca7ff8310186": "チャットを開く",
-   "a3048aaa541b7744": "アクティビティ",
-   "4a3cbccb2beedeb0": "画像",
+   "3a02a2fef4bc8115": "アクティビティ",
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 25383582f3..b9f72343fd 100644
+index 4196649cd7..e46e9c470c 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -4472,10 +4472,6 @@
-   "918cd5477d0c0e9b": "전체 메시지 표시",
-   "513b0929ca7dde1b": "도구 입력\n{input}",
-   "c6e000ea79ae6a2b": "{status, select, inProgress {스레드 “{title}” 읽는 중} completed {스레드 “{title}” 읽음} failed {스레드 “{title}” 읽기 실패} declined {스레드 “{title}” 읽기 거부됨} stopped {스레드 “{title}” 읽기 중지됨} other {스레드 “{title}” 읽는 중}}",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "사용량 한도에 도달했습니다. {resetTime} 후에 다시 시도하세요.",
-   "5a2d803b3ea43f18": "사용량 한도에 도달했습니다.",
-   "1afc4f46bc0675aa": "{label}, 도구 호출 실패",
-@@ -4568,6 +4564,7 @@
+@@ -10163,10 +10163,6 @@
+       }
+     ]
+   ],
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "6c7a46304d5a10a9": ["사용량 한도에 도달했습니다. ", ["resetTime"], " 후에 다시 시도하세요."],
+   "1879b8ed43369156": "사용량 한도에 도달했습니다.",
+   "f6d3932712b66fe8": [["label"], ", 도구 호출 실패"],
+@@ -10254,6 +10250,7 @@
        "c": "” 읽는 중"
      }
    ],
 +  "7b48305ed33b0247": "Review .envrc",
+   "91aadfc843c600de": "Google 계정 확인",
    "a2aaca7ff8310186": "채팅 열기",
-   "a3048aaa541b7744": "활동",
-   "4a3cbccb2beedeb0": "이미지",
-diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 5ec5e3ee25..ba68918409 100644
---- a/apps/web/src/i18n/translations/pt-BR.json
-+++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -4485,10 +4485,6 @@
-   "918cd5477d0c0e9b": "Mostrar mensagem completa",
-   "513b0929ca7dde1b": "Entrada da ferramenta\n{input}",
-   "c6e000ea79ae6a2b": "{status, select, inProgress {Lendo a thread “{title}”} completed {Leu a thread “{title}”} failed {Falha ao ler a thread “{title}”} declined {Recusou-se a ler a thread “{title}”} stopped {Parou de ler a thread “{title}”} other {Lendo a thread “{title}”}}",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "Limite de uso atingido. Tente novamente após {resetTime}.",
-   "5a2d803b3ea43f18": "Limite de uso atingido.",
-   "1afc4f46bc0675aa": "{label}, falha na chamada de ferramenta",
-@@ -4581,6 +4577,7 @@
+   "3a02a2fef4bc8115": "활동",
+diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
+index 3e35d629b7..d5f44f3acc 100644
+--- a/apps/web/src/i18n/translations/pl.json
++++ b/apps/web/src/i18n/translations/pl.json
+@@ -11781,10 +11781,6 @@
+       }
+     ]
+   ],
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "6c7a46304d5a10a9": ["Osiągnięto limit użycia. Ponów po ", ["resetTime"], "."],
+   "1879b8ed43369156": "Osiągnięto limit użycia.",
+   "f6d3932712b66fe8": [["label"], ", wywołanie narzędzia nie powiodło się"],
+@@ -11872,6 +11868,7 @@
        "c": "”"
      }
    ],
 +  "7b48305ed33b0247": "Review .envrc",
+   "91aadfc843c600de": "Zweryfikuj konto Google",
+   "a2aaca7ff8310186": "Otwórz czat",
+   "3a02a2fef4bc8115": "Aktywność",
+diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
+index 7a8b222e42..32e025b66a 100644
+--- a/apps/web/src/i18n/translations/pt-BR.json
++++ b/apps/web/src/i18n/translations/pt-BR.json
+@@ -10832,10 +10832,6 @@
+       }
+     ]
+   ],
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "6c7a46304d5a10a9": ["Limite de uso atingido. Tente novamente após ", ["resetTime"], "."],
+   "1879b8ed43369156": "Limite de uso atingido.",
+   "f6d3932712b66fe8": [["label"], ", falha na chamada de ferramenta"],
+@@ -10923,6 +10919,7 @@
+       "c": "”"
+     }
+   ],
++  "7b48305ed33b0247": "Review .envrc",
+   "91aadfc843c600de": "Verificar conta Google",
    "a2aaca7ff8310186": "Abrir chat",
-   "a3048aaa541b7744": "Atividade",
-   "4a3cbccb2beedeb0": "imagem",
+   "3a02a2fef4bc8115": "Atividade",
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 004a5d9b10..cd904b6898 100644
+index 34de200f08..38e0e7ce7b 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -4485,10 +4485,6 @@
-   "918cd5477d0c0e9b": "Показать сообщение полностью",
-   "513b0929ca7dde1b": "Входные данные инструмента\n{input}",
-   "c6e000ea79ae6a2b": "{status, select, inProgress {Чтение треда «{title}»} completed {Прочитан тред «{title}»} failed {Не удалось прочитать тред «{title}»} declined {Отклонено чтение треда «{title}»} stopped {Остановлено чтение треда «{title}»} other {Чтение треда «{title}»}}",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "Достигнут лимит использования. Повторите после {resetTime}.",
-   "5a2d803b3ea43f18": "Достигнут лимит использования.",
-   "1afc4f46bc0675aa": "{label}, ошибка вызова инструмента",
-@@ -4581,6 +4577,7 @@
+@@ -11703,10 +11703,6 @@
+       }
+     ]
+   ],
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "6c7a46304d5a10a9": ["Достигнут лимит использования. Повторите после ", ["resetTime"], "."],
+   "1879b8ed43369156": "Достигнут лимит использования.",
+   "f6d3932712b66fe8": [["label"], ", ошибка вызова инструмента"],
+@@ -11794,6 +11790,7 @@
        "c": "»"
      }
    ],
 +  "7b48305ed33b0247": "Review .envrc",
+   "91aadfc843c600de": "Подтвердить аккаунт Google",
    "a2aaca7ff8310186": "Открыть чат",
-   "a3048aaa541b7744": "Активность",
-   "4a3cbccb2beedeb0": "изображение",
+   "3a02a2fef4bc8115": "Активность",
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 289f034865..5cddc3ce5a 100644
+index dea6c1572f..04c3d3f50c 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -4486,10 +4486,6 @@
-   "918cd5477d0c0e9b": "Visa hela meddelandet",
-   "513b0929ca7dde1b": "Verktygsindata\n{input}",
-   "c6e000ea79ae6a2b": "{status, select, inProgress {Läser tråden ”{title}”} completed {Läste tråden ”{title}”} failed {Kunde inte läsa tråden ”{title}”} declined {Avböjde att läsa tråden ”{title}”} stopped {Slutade läsa tråden ”{title}”} other {Läser tråden ”{title}”}}",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "Användningsgränsen har nåtts. Försök igen efter {resetTime}.",
-   "5a2d803b3ea43f18": "Användningsgränsen har nåtts.",
-   "1afc4f46bc0675aa": "{label}, verktygsanropet misslyckades",
-@@ -4582,6 +4578,7 @@
+@@ -10757,10 +10757,6 @@
+       }
+     ]
+   ],
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "6c7a46304d5a10a9": ["Användningsgränsen har nåtts. Försök igen efter ", ["resetTime"], "."],
+   "1879b8ed43369156": "Användningsgränsen har nåtts.",
+   "f6d3932712b66fe8": [["label"], ", verktygsanropet misslyckades"],
+@@ -10848,6 +10844,7 @@
        "c": "”"
      }
    ],
 +  "7b48305ed33b0247": "Review .envrc",
+   "91aadfc843c600de": "Verifiera Google-konto",
    "a2aaca7ff8310186": "Öppna chatt",
-   "a3048aaa541b7744": "Aktivitet",
-   "4a3cbccb2beedeb0": "bild",
+   "3a02a2fef4bc8115": "Aktivitet",
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index a4f84664c1..2c24d19fdc 100644
+index 8586fdfcf7..16862dfb53 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -4491,10 +4491,6 @@
-   "918cd5477d0c0e9b": "显示完整消息",
-   "513b0929ca7dde1b": "工具输入\n{input}",
-   "c6e000ea79ae6a2b": "{status, select, inProgress {正在读取会话“{title}”} completed {已读取会话“{title}”} failed {读取会话“{title}”失败} declined {已拒绝读取会话“{title}”} stopped {已停止读取会话“{title}”} other {正在读取会话“{title}”}}",
--  "5b4f92a3a756615c": "Could not allow the .envrc",
--  "aa3492e231540ec4": "Allowed · applies to your next message",
--  "5a52bdeaa02b47a0": "Allowing…",
--  "fc61e2ab877a106d": "Allow .envrc",
-   "93435595c79fd659": "已达到用量限制。请在 {resetTime} 后重试。",
-   "5a2d803b3ea43f18": "已达到用量上限。",
-   "1afc4f46bc0675aa": "{label}，工具调用失败",
-@@ -4587,6 +4583,7 @@
+@@ -9946,10 +9946,6 @@
+       }
+     ]
+   ],
+-  "34533e0a0f518fa3": "Could not allow the .envrc",
+-  "3e65f026316258af": "Allowed · applies to your next message",
+-  "97d2cd12765ccb15": "Allowing…",
+-  "c7d1d24a8721f7bf": "Allow .envrc",
+   "6c7a46304d5a10a9": ["已达到用量限制。请在 ", ["resetTime"], " 后重试。"],
+   "1879b8ed43369156": "已达到用量上限。",
+   "f6d3932712b66fe8": [["label"], "，工具调用失败"],
+@@ -10037,6 +10033,7 @@
        "c": "”"
      }
    ],
 +  "7b48305ed33b0247": "Review .envrc",
+   "91aadfc843c600de": "验证 Google 账户",
    "a2aaca7ff8310186": "打开对话",
-   "a3048aaa541b7744": "活动",
-   "4a3cbccb2beedeb0": "图片",
+   "3a02a2fef4bc8115": "活动",
 diff --git a/apps/web/src/state/projectEnvironment.ts b/apps/web/src/state/projectEnvironment.ts
 new file mode 100644
 index 0000000000..5c3ad27ae0
@@ -2236,12 +2276,12 @@ index 0000000000..5c3ad27ae0
 +    }),
 +});
 diff --git a/packages/client-runtime/package.json b/packages/client-runtime/package.json
-index 38b1e6bf2b..343b4a5e37 100644
+index b90ef1a8cd..1b098bbe5a 100644
 --- a/packages/client-runtime/package.json
 +++ b/packages/client-runtime/package.json
-@@ -215,6 +215,10 @@
-       "types": "./src/relay/index.ts",
-       "default": "./src/relay/index.ts"
+@@ -259,6 +259,10 @@
+       "types": "./src/state/revisionedQuery.ts",
+       "default": "./src/state/revisionedQuery.ts"
      },
 +    "./state/projectEnvironment": {
 +      "types": "./src/state/projectEnvironment.ts",
@@ -2251,10 +2291,10 @@ index 38b1e6bf2b..343b4a5e37 100644
        "types": "./src/state/auth.ts",
        "default": "./src/state/auth.ts"
 diff --git a/packages/client-runtime/src/state/commandPermissions.test.ts b/packages/client-runtime/src/state/commandPermissions.test.ts
-index b5a08da7ea..03004cb7ad 100644
+index f1618cd773..e7404d67dc 100644
 --- a/packages/client-runtime/src/state/commandPermissions.test.ts
 +++ b/packages/client-runtime/src/state/commandPermissions.test.ts
-@@ -179,10 +179,10 @@ describe("command permissions", () => {
+@@ -122,10 +122,10 @@ describe("command permissions", () => {
      }),
    );
  
@@ -2473,12 +2513,12 @@ index 0000000000..1410275293
 +  return lines;
 +}
 diff --git a/packages/client-runtime/src/state/threadCommands.ts b/packages/client-runtime/src/state/threadCommands.ts
-index 0b2853280d..d60c433f5b 100644
+index fabc3ca9ae..8a00b151f1 100644
 --- a/packages/client-runtime/src/state/threadCommands.ts
 +++ b/packages/client-runtime/src/state/threadCommands.ts
-@@ -530,10 +530,6 @@ export function createThreadEnvironmentAtoms<R, E>(
-       onSuccess: ({ environmentId, input }, registry, result) =>
-         Effect.sync(() => markMcpSignedIn(registry, environmentId, input, result.signedInAt)),
+@@ -569,10 +569,6 @@ export function createThreadEnvironmentAtoms<R, E>(
+           bumpMcpGatewayRevision(registry, environmentId);
+         }),
      }),
 -    allowDirenv: createEnvironmentRpcCommand(runtime, {
 -      label: "environment-data:commands:thread:allow-direnv",
@@ -2488,10 +2528,10 @@ index 0b2853280d..d60c433f5b 100644
    const commands = {
      ...sent,
 diff --git a/packages/contracts/src/clientRpcPermissions.ts b/packages/contracts/src/clientRpcPermissions.ts
-index d7530a3926..60cfe813bb 100644
+index 5cc1c12492..406e87dfc3 100644
 --- a/packages/contracts/src/clientRpcPermissions.ts
 +++ b/packages/contracts/src/clientRpcPermissions.ts
-@@ -85,7 +85,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
+@@ -89,7 +89,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
    [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
    [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,
    [WS_METHODS.scheduledTasksRotateWebhookToken]: AuthOrchestrationOperateScope,
@@ -2571,10 +2611,10 @@ index 37a2292453..1f0c69bead 100644
 -export type ProjectEnvironmentAllowDirenvResult = typeof ProjectEnvironmentAllowDirenvResult.Type;
 +export type ProjectEnvironmentApproveResult = typeof ProjectEnvironmentApproveResult.Type;
 diff --git a/packages/contracts/src/rpc.ts b/packages/contracts/src/rpc.ts
-index ccea2f1431..569adc8e52 100644
+index 33f0a5de9f..76a64349c6 100644
 --- a/packages/contracts/src/rpc.ts
 +++ b/packages/contracts/src/rpc.ts
-@@ -143,8 +143,10 @@ import {
+@@ -158,8 +158,10 @@ import {
    OrchestrationGetTurnDiffError,
  } from "./checkpointDiff.ts";
  import {
@@ -2587,7 +2627,7 @@ index ccea2f1431..569adc8e52 100644
  } from "./projectEnvironment.ts";
  import {
    WorktreeSetupCancelInput,
-@@ -744,7 +746,8 @@ export const WS_METHODS = {
+@@ -779,7 +781,8 @@ export const WS_METHODS = {
    vcsRefreshBranch: "vcs.refreshBranch",
    subscribeWorktreeSetup: "subscribeWorktreeSetup",
    worktreeSetupCancel: "worktreeSetup.cancel",
@@ -2596,8 +2636,8 @@ index ccea2f1431..569adc8e52 100644
 +  projectEnvironmentApprove: "projectEnvironment.approve",
    subscribeTerminalMetadata: "subscribeTerminalMetadata",
    subscribePreviewEvents: "subscribePreviewEvents",
-   subscribeDiscoveredLocalServers: "subscribeDiscoveredLocalServers",
-@@ -1893,9 +1896,15 @@ const WsWorktreeSetupCancelRpc = Rpc.make(WS_METHODS.worktreeSetupCancel, {
+   subscribeHtmlPreviewTheme: "subscribeHtmlPreviewTheme",
+@@ -2044,9 +2047,15 @@ const WsWorktreeSetupCancelRpc = Rpc.make(WS_METHODS.worktreeSetupCancel, {
    error: EnvironmentAuthorizationError,
  });
  
@@ -2616,7 +2656,7 @@ index ccea2f1431..569adc8e52 100644
    error: EnvironmentAuthorizationError,
  });
  
-@@ -2698,7 +2707,8 @@ export const WsRpcGroup = RpcGroup.make(
+@@ -2879,7 +2888,8 @@ export const WsRpcGroup = RpcGroup.make(
    WsVcsRefreshBranchRpc,
    WsSubscribeWorktreeSetupRpc,
    WsWorktreeSetupCancelRpc,
@@ -2627,10 +2667,10 @@ index ccea2f1431..569adc8e52 100644
    WsVcsRefreshStatusRpc,
    WsGitRunStackedActionRpc,
 diff --git a/packages/contracts/src/settings.ts b/packages/contracts/src/settings.ts
-index f89b419f7b..f539f9e175 100644
+index 8fcfed825c..746d9fb39a 100644
 --- a/packages/contracts/src/settings.ts
 +++ b/packages/contracts/src/settings.ts
-@@ -1220,6 +1220,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
+@@ -1241,6 +1241,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
    "enableAgentBrowserAccess",
    "enableAgentDeviceAccess",
    "enableDirenvEnvironment",
@@ -2638,7 +2678,7 @@ index f89b419f7b..f539f9e175 100644
    "textGenerationModelSelection",
    "threadTitleInstructions",
    "sourceControlWriterModelSelection",
-@@ -1259,6 +1260,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
+@@ -1282,6 +1283,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
    enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
    enableAgentDeviceAccess: Schema.optionalKey(Schema.Boolean),
    enableDirenvEnvironment: Schema.optionalKey(Schema.Boolean),
@@ -2646,7 +2686,7 @@ index f89b419f7b..f539f9e175 100644
    textGenerationModelSelection: Schema.optionalKey(ModelSelection),
    threadTitleInstructions: Schema.optionalKey(TrimmedString),
    sourceControlWriterModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
-@@ -1495,11 +1497,13 @@ export const ServerSettings = Schema.Struct({
+@@ -1525,11 +1527,13 @@ export const ServerSettings = Schema.Struct({
  
    enableAgentDeviceAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
    /**
@@ -2663,14 +2703,14 @@ index f89b419f7b..f539f9e175 100644
    /** Enabling the Device panel must not grant providers device control. */
    enableDeviceSupport: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
    deviceOnboardingCompleted: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-@@ -1965,6 +1969,7 @@ export const ServerSettingsPatch = Schema.Struct({
+@@ -2004,6 +2008,7 @@ export const ServerSettingsPatch = Schema.Struct({
    ),
    enableAgentDeviceAccess: Schema.optionalKey(Schema.Boolean),
    enableDirenvEnvironment: Schema.optionalKey(Schema.Boolean),
 +  trustDirenvChanges: Schema.optionalKey(Schema.Boolean),
    enableDeviceSupport: Schema.optionalKey(Schema.Boolean),
    deviceOnboardingCompleted: Schema.optionalKey(Schema.Boolean),
-   deviceHosts: Schema.optionalKey(SshDeviceHostConfigs),
+   githubStarPromptDismissed: Schema.optionalKey(Schema.Boolean),
 -- 
 2.56.0
 

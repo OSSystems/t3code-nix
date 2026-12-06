@@ -1,6 +1,6 @@
-From c2ca9a498ff2c040dde0c9ed8383db3c5138badc Mon Sep 17 00:00:00 2001
-From: Samuel Silva <samuel@ossystems.com.br>
-Date: Wed, 25 Nov 2026 13:20:34 -0300
+From 3bf6b4ce0917c4ee5cd745fed3974346509e406f Mon Sep 17 00:00:00 2001
+From: Otavio Salvador <otavio@ossystems.tech>
+Date: Sun, 6 Dec 2026 09:08:49 -0300
 Subject: [PATCH 14/15] feat(server): the host can manage the agents' memory
 
 T3 Code caps the agents slice at a share of the RAM the machine has when an
@@ -21,43 +21,43 @@ The same option is proposed upstream in pingdotgg/t3code#24717.
  3 files changed, 64 insertions(+), 5 deletions(-)
 
 diff --git a/apps/server/src/process/agentScope.test.ts b/apps/server/src/process/agentScope.test.ts
-index dcc4566ace..10cfcb27f9 100644
+index 8cec7ba5ba..94586dc1bc 100644
 --- a/apps/server/src/process/agentScope.test.ts
 +++ b/apps/server/src/process/agentScope.test.ts
-@@ -70,6 +70,7 @@ const withFakeSystemd = <A, E>(
-     liveOwner = false,
+@@ -51,6 +51,7 @@ const withFakeSystemd = <A, E>(
      noBinSh = false,
      noScopes = false,
+     relativePath = false,
 +    environment = {},
    }: {
      readonly oomPolicy?: boolean;
      readonly stopFails?: boolean;
-@@ -77,6 +78,7 @@ const withFakeSystemd = <A, E>(
-     readonly liveOwner?: boolean;
+@@ -59,6 +60,7 @@ const withFakeSystemd = <A, E>(
      readonly noBinSh?: boolean;
      readonly noScopes?: boolean;
+     readonly relativePath?: boolean;
 +    readonly environment?: Record<string, string>;
    } = {},
  ) =>
    Effect.gen(function* () {
-@@ -134,10 +136,11 @@ const withFakeSystemd = <A, E>(
+@@ -117,10 +119,11 @@ const withFakeSystemd = <A, E>(
        Effect.provideService(ProviderProcesses.ProviderProcesses, { hasOtherLiveOwner: liveOwner }),
        Effect.provideService(ProcessRunner.ProcessRunner, runner),
        Effect.provideService(HostProcess.Platform, "linux"),
 -      Effect.provideService(
 -        HostProcess.Environment,
--        noScopes ? { PATH: bin } : { PATH: bin, XDG_RUNTIME_DIR: "/run/user/1" },
+-        noScopes ? { PATH: searchPath } : { PATH: searchPath, XDG_RUNTIME_DIR: "/run/user/1" },
 -      ),
 +      Effect.provideService(HostProcess.Environment, {
 +        ...environment,
-+        PATH: bin,
++        PATH: searchPath,
 +        ...(noScopes ? {} : { XDG_RUNTIME_DIR: "/run/user/1" }),
 +      }),
        Effect.provideService(FileSystem.FileSystem, {
          ...fileSystem,
          exists: (path) =>
-@@ -404,6 +407,24 @@ describe("AgentScope service", () => {
-     ),
+@@ -287,6 +290,24 @@ describe("AgentScope service", () => {
+       ),
    );
  
 +  it.effect("leaves agent memory to the host when it manages it", () => {
@@ -82,10 +82,10 @@ index dcc4566ace..10cfcb27f9 100644
      memory.total = 16 * GiB;
      memory.swapKb = 2 * 1024 ** 2;
 diff --git a/apps/server/src/process/agentScope.ts b/apps/server/src/process/agentScope.ts
-index 426288ff00..65abf2d7c6 100644
+index f072c11c30..1da421bab5 100644
 --- a/apps/server/src/process/agentScope.ts
 +++ b/apps/server/src/process/agentScope.ts
-@@ -35,6 +35,13 @@ export function ownedAgentSlice(stateDir: string): string {
+@@ -36,6 +36,13 @@ export function ownedAgentSlice(stateDir: string): string {
  
  const GiB = 1024 ** 3;
  
@@ -99,7 +99,7 @@ index 426288ff00..65abf2d7c6 100644
  /**
   * Agents leave about 6 GB free before throttling and 4 GB before an OOM kill (at
   * least half and three quarters of RAM go to agents) so the server and sshd keep
-@@ -213,11 +220,24 @@ export const make = Effect.gen(function* () {
+@@ -221,11 +228,24 @@ export const make = Effect.gen(function* () {
          Effect.map((text) => /^SwapTotal:\s*0 kB$/m.exec(text) === null),
          Effect.orElseSucceed(() => true),
        );
@@ -124,7 +124,7 @@ index 426288ff00..65abf2d7c6 100644
            const total = NodeOS.totalmem();
            const hasSwap = yield* readHasSwap;
            if (total === appliedTotal && hasSwap === appliedHasSwap) return;
-@@ -243,7 +263,8 @@ export const make = Effect.gen(function* () {
+@@ -251,7 +271,8 @@ export const make = Effect.gen(function* () {
        yield* setProperties(AGENTS_PARENT_SLICE, AGENTS_PARENT_PROPERTIES);
        yield* Effect.logInfo("Agent scopes are on", {
          slice: AGENT_SLICE,
@@ -135,12 +135,12 @@ index 426288ff00..65abf2d7c6 100644
        });
        return {
 diff --git a/docs/user/background-service.md b/docs/user/background-service.md
-index 36ad31d2dd..eee7c5e24d 100644
+index c82ae0f6ec..1fb336d807 100644
 --- a/docs/user/background-service.md
 +++ b/docs/user/background-service.md
-@@ -54,6 +54,23 @@ t3 service protect
- 
- It previews system changes, asks for confirmation and `sudo`, and optionally protects Tailscale and SSH too. Run `t3 service restart` for OOM-killer protection to take effect, or `t3 service protect --undo` to remove it.
+@@ -72,6 +72,23 @@ stay. A machine running an older T3
+ Code can't tell when a problem clears, so there only the timed choices are
+ offered and a swipe hides the pill for an hour.
  
 +## Let the host set the agents' memory
 +

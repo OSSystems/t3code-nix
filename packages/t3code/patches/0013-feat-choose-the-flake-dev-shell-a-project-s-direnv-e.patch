@@ -1,6 +1,6 @@
-From b6be121dacb17efdbaacbea9bf6b50b847404c6e Mon Sep 17 00:00:00 2001
-From: Otavio Salvador <otavio@ossystems.com.br>
-Date: Sun, 15 Nov 2026 03:24:14 -0300
+From cd1819c674d7de75c81a9dddd129bf7d0d5e840f Mon Sep 17 00:00:00 2001
+From: Otavio Salvador <otavio@ossystems.tech>
+Date: Sun, 6 Dec 2026 09:08:22 -0300
 Subject: [PATCH 13/15] feat: choose the flake dev shell a project's direnv
  environment loads
 
@@ -15,13 +15,14 @@ thread details panel shows the shell, and a changed choice reloads the environme
 message.
 ---
  ...SettingsServerControlsRouteScreen.test.tsx |   4 +
- .../SettingsServerControlsRouteScreen.tsx     |  41 ++++-
+ .../SettingsServerControlsRouteScreen.tsx     |  39 ++++-
  apps/mobile/src/i18n/translations/de.json     |   5 +-
  apps/mobile/src/i18n/translations/en.json     |   5 +-
  apps/mobile/src/i18n/translations/es.json     |   5 +-
  apps/mobile/src/i18n/translations/fr.json     |   5 +-
  apps/mobile/src/i18n/translations/ja.json     |   5 +-
  apps/mobile/src/i18n/translations/ko.json     |   5 +-
+ apps/mobile/src/i18n/translations/pl.json     |   5 +-
  apps/mobile/src/i18n/translations/pt-BR.json  |   5 +-
  apps/mobile/src/i18n/translations/ru.json     |   5 +-
  apps/mobile/src/i18n/translations/sv.json     |   5 +-
@@ -38,7 +39,7 @@ message.
  apps/server/src/provider/DirenvEnvironment.ts | 156 +++++++++++++++++-
  apps/server/src/ws.ts                         |   4 +
  .../components/chat/ThreadDirenvControl.tsx   |   4 +-
- .../settings/ProjectEnvironmentSettings.tsx   |  73 +++++++-
+ .../settings/ProjectEnvironmentSettings.tsx   |  71 +++++++-
  .../src/components/settings/settingsSearch.ts |   7 +
  apps/web/src/i18n/translations/de.json        |   9 +-
  apps/web/src/i18n/translations/en.json        |   9 +-
@@ -46,6 +47,7 @@ message.
  apps/web/src/i18n/translations/fr.json        |   9 +-
  apps/web/src/i18n/translations/ja.json        |   9 +-
  apps/web/src/i18n/translations/ko.json        |   9 +-
+ apps/web/src/i18n/translations/pl.json        |   9 +-
  apps/web/src/i18n/translations/pt-BR.json     |   9 +-
  apps/web/src/i18n/translations/ru.json        |   9 +-
  apps/web/src/i18n/translations/sv.json        |   9 +-
@@ -56,10 +58,10 @@ message.
  packages/contracts/src/projectEnvironment.ts  |  15 ++
  packages/contracts/src/rpc.ts                 |   9 +
  packages/contracts/src/settings.ts            |   8 +
- 42 files changed, 577 insertions(+), 44 deletions(-)
+ 44 files changed, 585 insertions(+), 46 deletions(-)
 
 diff --git a/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.test.tsx b/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.test.tsx
-index 5c07345dce..b24b6a103e 100644
+index 9f39fc594e..e26a26a7b0 100644
 --- a/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.test.tsx
 +++ b/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.test.tsx
 @@ -61,6 +61,10 @@ vi.mock("../../state/session", () => ({
@@ -74,7 +76,7 @@ index 5c07345dce..b24b6a103e 100644
  vi.mock("../../state/use-atom-command", () => ({
    useAtomCommand: () => mocks.updateSettings,
 diff --git a/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx
-index d0166a266b..abd1d08e3d 100644
+index e4daa69747..c064f30149 100644
 --- a/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx
 +++ b/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx
 @@ -34,6 +34,8 @@ import { SourceControlProvidersSection } from "./components/SourceControlProvide
@@ -123,30 +125,28 @@ index d0166a266b..abd1d08e3d 100644
    const writeSettings = useSettingsWriter();
    const write = (patch: ServerSettingsPatch) => {
      if (writeInFlight.current) {
-@@ -514,7 +532,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
+@@ -506,7 +524,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
+                   <SettingsSwitchRow
                      icon="terminal"
-                     label={gt("Load direnv environment")}
-                     subtitle={gt(
--                      "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+                      "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-                     )}
+                     label={gt`Load direnv environment`}
+-                    subtitle={gt`Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.`}
++                    subtitle={gt`Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.`}
                      value={uniform("enableDirenvEnvironment")}
                      disabled={disabledFor("enableDirenvEnvironment")}
-@@ -531,6 +549,27 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
+                     onValueChange={(value) => write({ enableDirenvEnvironment: value })}
+@@ -520,6 +538,25 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                      onValueChange={(value) => write({ trustDirenvChanges: value })}
                    />
                  </SettingsSection>
 +                {devShellOptions.length > 0 ? (
 +                  <SettingsSection
-+                    title={gt("Development shell")}
-+                    footer={gt(
-+                      "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+                    )}
++                    title={gt`Development shell`}
++                    footer={gt`The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.`}
 +                  >
 +                    {[null, ...devShellOptions].map((shell, index) => (
 +                      <SettingsChoiceRow
 +                        key={shell ?? "default"}
-+                        label={shell ?? gt("Default (from .envrc)")}
++                        label={shell ?? gt`Default (from .envrc)`}
 +                        selected={!isMixed("direnvDevShell") && devShell === shell}
 +                        separated={index > 0}
 +                        disabled={
@@ -161,185 +161,203 @@ index d0166a266b..abd1d08e3d 100644
                    key={targetsKey}
                    mode={uniform("branchNamingMode")}
 diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
-index ddec5a1af9..d1a5119acb 100644
+index a5278db43a..e3c32e5dbb 100644
 --- a/apps/mobile/src/i18n/translations/de.json
 +++ b/apps/mobile/src/i18n/translations/de.json
-@@ -3778,9 +3778,12 @@
-   "1c97d5a78ca1fdb6": "Worktree-Submodule",
-   "45ed5c748cf9280f": "direnv environment",
-   "f186d4f1f24efc34": "Load direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "fd5631624b5e8872": "Default (from .envrc)",
-   "3da4debace63b2e5": "Server- und Anbieter-Updates",
-   "e48e93f44d89ea86": "Updates",
-   "5a3a2f227353f1d9": "Anbieter-Updates prüfen",
+@@ -11992,9 +11992,12 @@
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Verwende den Filter oben, um eine verbundene Umgebung auszuwählen.",
+   "7c8d82793c9916ec": "direnv environment",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "28254fe56cdb686f": "Trust .envrc changes",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "bbc4ec01a9bcb880": "Development shell",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "0d7a98fe797b235f": "Default (from .envrc)",
+   "5debd2174f396089": "Ausgewählte Projekt-Checkouts verwenden unterschiedliche Werte",
+   "2e07ac73a545eb58": "Ausgewählte Umgebungen verwenden unterschiedliche Werte",
+   "3c65f5fcf5915911": "Gemischt",
 diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
-index 6e3bd78d4e..3d09ee2043 100644
+index a84f82a5c3..ce69a2d3b0 100644
 --- a/apps/mobile/src/i18n/translations/en.json
 +++ b/apps/mobile/src/i18n/translations/en.json
-@@ -3780,9 +3780,12 @@
-   "1c97d5a78ca1fdb6": "Worktree submodules",
-   "45ed5c748cf9280f": "direnv environment",
-   "f186d4f1f24efc34": "Load direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "fd5631624b5e8872": "Default (from .envrc)",
-   "3da4debace63b2e5": "Server and provider updates",
-   "e48e93f44d89ea86": "Updates",
-   "5a3a2f227353f1d9": "Check provider updates",
+@@ -11776,9 +11776,12 @@
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Use the filter above to select a connected environment.",
+   "7c8d82793c9916ec": "direnv environment",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "28254fe56cdb686f": "Trust .envrc changes",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "bbc4ec01a9bcb880": "Development shell",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "0d7a98fe797b235f": "Default (from .envrc)",
+   "5debd2174f396089": "Selected project checkouts use different values",
+   "2e07ac73a545eb58": "Selected environments use different values",
+   "3c65f5fcf5915911": "Mixed",
 diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
-index 333f725d2d..9ebea6243b 100644
+index 56718aa752..57c866435e 100644
 --- a/apps/mobile/src/i18n/translations/es.json
 +++ b/apps/mobile/src/i18n/translations/es.json
-@@ -3773,9 +3773,12 @@
-   "1c97d5a78ca1fdb6": "Submódulos de worktrees",
-   "45ed5c748cf9280f": "direnv environment",
-   "f186d4f1f24efc34": "Load direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "fd5631624b5e8872": "Default (from .envrc)",
-   "3da4debace63b2e5": "Actualizaciones del servidor y los proveedores",
-   "e48e93f44d89ea86": "Actualizaciones",
-   "5a3a2f227353f1d9": "Buscar actualizaciones de proveedores",
+@@ -11971,9 +11971,12 @@
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Usa el filtro de arriba para seleccionar un entorno conectado.",
+   "7c8d82793c9916ec": "direnv environment",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "28254fe56cdb686f": "Trust .envrc changes",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "bbc4ec01a9bcb880": "Development shell",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "0d7a98fe797b235f": "Default (from .envrc)",
+   "5debd2174f396089": "Los checkouts de proyecto seleccionados usan valores distintos",
+   "2e07ac73a545eb58": "Los entornos seleccionados usan valores distintos",
+   "3c65f5fcf5915911": "Mixto",
 diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
-index 943457b800..c0e08f6c73 100644
+index c3a067e4b2..99d5f94c0c 100644
 --- a/apps/mobile/src/i18n/translations/fr.json
 +++ b/apps/mobile/src/i18n/translations/fr.json
-@@ -3773,9 +3773,12 @@
-   "1c97d5a78ca1fdb6": "Sous-modules des worktrees",
-   "45ed5c748cf9280f": "direnv environment",
-   "f186d4f1f24efc34": "Load direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "fd5631624b5e8872": "Default (from .envrc)",
-   "3da4debace63b2e5": "Mises à jour du serveur et des fournisseurs",
-   "e48e93f44d89ea86": "Mises à jour",
-   "5a3a2f227353f1d9": "Vérifier les mises à jour des fournisseurs",
+@@ -12021,9 +12021,12 @@
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Utilisez le filtre ci-dessus pour sélectionner un environnement connecté.",
+   "7c8d82793c9916ec": "direnv environment",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "28254fe56cdb686f": "Trust .envrc changes",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "bbc4ec01a9bcb880": "Development shell",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "0d7a98fe797b235f": "Default (from .envrc)",
+   "5debd2174f396089": "Les checkouts de projet sélectionnés utilisent des valeurs différentes",
+   "2e07ac73a545eb58": "Les environnements sélectionnés utilisent des valeurs différentes",
+   "3c65f5fcf5915911": "Mixte",
 diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
-index 3b58c6d87d..34dcf01f2b 100644
+index fc436036d0..303ce2576c 100644
 --- a/apps/mobile/src/i18n/translations/ja.json
 +++ b/apps/mobile/src/i18n/translations/ja.json
-@@ -3769,9 +3769,12 @@
-   "1c97d5a78ca1fdb6": "ワークツリーのサブモジュール",
-   "45ed5c748cf9280f": "direnv environment",
-   "f186d4f1f24efc34": "Load direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "fd5631624b5e8872": "Default (from .envrc)",
-   "3da4debace63b2e5": "サーバーとプロバイダーの更新",
-   "e48e93f44d89ea86": "更新",
-   "5a3a2f227353f1d9": "プロバイダーの更新を確認",
+@@ -11327,9 +11327,12 @@
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "上のフィルターで接続済みの環境を選択してください。",
+   "7c8d82793c9916ec": "direnv environment",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "28254fe56cdb686f": "Trust .envrc changes",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "bbc4ec01a9bcb880": "Development shell",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "0d7a98fe797b235f": "Default (from .envrc)",
+   "5debd2174f396089": "選択したプロジェクトのチェックアウトで値が異なります",
+   "2e07ac73a545eb58": "選択した環境で値が異なります",
+   "3c65f5fcf5915911": "混在",
 diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
-index f2a5abb08f..e37f09d3c0 100644
+index 51ef68da34..dd97211f30 100644
 --- a/apps/mobile/src/i18n/translations/ko.json
 +++ b/apps/mobile/src/i18n/translations/ko.json
-@@ -3773,9 +3773,12 @@
-   "1c97d5a78ca1fdb6": "워크트리 하위 모듈",
-   "45ed5c748cf9280f": "direnv environment",
-   "f186d4f1f24efc34": "Load direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "fd5631624b5e8872": "Default (from .envrc)",
-   "3da4debace63b2e5": "서버 및 제공자 업데이트",
-   "e48e93f44d89ea86": "업데이트",
-   "5a3a2f227353f1d9": "제공자 업데이트 확인",
+@@ -11234,9 +11234,12 @@
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "위 필터를 사용해 연결된 환경을 선택하세요.",
+   "7c8d82793c9916ec": "direnv environment",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "28254fe56cdb686f": "Trust .envrc changes",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "bbc4ec01a9bcb880": "Development shell",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "0d7a98fe797b235f": "Default (from .envrc)",
+   "5debd2174f396089": "선택한 프로젝트 체크아웃의 값이 서로 다릅니다",
+   "2e07ac73a545eb58": "선택한 환경의 값이 서로 다릅니다",
+   "3c65f5fcf5915911": "혼합",
+diff --git a/apps/mobile/src/i18n/translations/pl.json b/apps/mobile/src/i18n/translations/pl.json
+index 384cf85eb7..4ecf8d339f 100644
+--- a/apps/mobile/src/i18n/translations/pl.json
++++ b/apps/mobile/src/i18n/translations/pl.json
+@@ -12959,9 +12959,12 @@
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Użyj filtru powyżej, aby wybrać połączone środowisko.",
+   "7c8d82793c9916ec": "direnv environment",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "28254fe56cdb686f": "Trust .envrc changes",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "bbc4ec01a9bcb880": "Development shell",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "0d7a98fe797b235f": "Default (from .envrc)",
+   "5debd2174f396089": "Wybrane checkouty projektu używają różnych wartości",
+   "2e07ac73a545eb58": "Wybrane środowiska używają różnych wartości",
+   "3c65f5fcf5915911": "Mieszane",
 diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
-index 680797cf2a..09657b4aed 100644
+index f470408cce..7fd244f633 100644
 --- a/apps/mobile/src/i18n/translations/pt-BR.json
 +++ b/apps/mobile/src/i18n/translations/pt-BR.json
-@@ -3773,9 +3773,12 @@
-   "1c97d5a78ca1fdb6": "Submódulos do worktree",
-   "45ed5c748cf9280f": "direnv environment",
-   "f186d4f1f24efc34": "Load direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "fd5631624b5e8872": "Default (from .envrc)",
-   "3da4debace63b2e5": "Atualizações do servidor e dos provedores",
-   "e48e93f44d89ea86": "Atualizações",
-   "5a3a2f227353f1d9": "Verificar atualizações dos provedores",
+@@ -11950,9 +11950,12 @@
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Use o filtro acima para selecionar um ambiente conectado.",
+   "7c8d82793c9916ec": "direnv environment",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "28254fe56cdb686f": "Trust .envrc changes",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "bbc4ec01a9bcb880": "Development shell",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "0d7a98fe797b235f": "Default (from .envrc)",
+   "5debd2174f396089": "Os checkouts de projeto selecionados usam valores diferentes",
+   "2e07ac73a545eb58": "Os ambientes selecionados usam valores diferentes",
+   "3c65f5fcf5915911": "Misto",
 diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
-index b35e63ca42..edeef9cb42 100644
+index d7f4429120..f2ba4390ca 100644
 --- a/apps/mobile/src/i18n/translations/ru.json
 +++ b/apps/mobile/src/i18n/translations/ru.json
-@@ -3827,9 +3827,12 @@
-   "1c97d5a78ca1fdb6": "Подмодули рабочих деревьев",
-   "45ed5c748cf9280f": "direnv environment",
-   "f186d4f1f24efc34": "Load direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "fd5631624b5e8872": "Default (from .envrc)",
-   "3da4debace63b2e5": "Обновления сервера и провайдеров",
-   "e48e93f44d89ea86": "Обновления",
-   "5a3a2f227353f1d9": "Проверять обновления провайдеров",
+@@ -12731,9 +12731,12 @@
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Выберите подключённое окружение в фильтре выше.",
+   "7c8d82793c9916ec": "direnv environment",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "28254fe56cdb686f": "Trust .envrc changes",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "bbc4ec01a9bcb880": "Development shell",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "0d7a98fe797b235f": "Default (from .envrc)",
+   "5debd2174f396089": "В выбранных копиях проекта разные значения",
+   "2e07ac73a545eb58": "В выбранных окружениях разные значения",
+   "3c65f5fcf5915911": "Разные",
 diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
-index 79e9821ae2..ec28768518 100644
+index 6d9979dd7a..127c0eae6e 100644
 --- a/apps/mobile/src/i18n/translations/sv.json
 +++ b/apps/mobile/src/i18n/translations/sv.json
-@@ -3779,9 +3779,12 @@
-   "1c97d5a78ca1fdb6": "Worktree-submoduler",
-   "45ed5c748cf9280f": "direnv environment",
-   "f186d4f1f24efc34": "Load direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "fd5631624b5e8872": "Default (from .envrc)",
-   "3da4debace63b2e5": "Server- och leverantörsuppdateringar",
-   "e48e93f44d89ea86": "Uppdateringar",
-   "5a3a2f227353f1d9": "Sök efter leverantörsuppdateringar",
+@@ -11871,9 +11871,12 @@
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Använd filtret ovan för att välja en ansluten miljö.",
+   "7c8d82793c9916ec": "direnv environment",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "28254fe56cdb686f": "Trust .envrc changes",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "bbc4ec01a9bcb880": "Development shell",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "0d7a98fe797b235f": "Default (from .envrc)",
+   "5debd2174f396089": "Valda projektutcheckningar använder olika värden",
+   "2e07ac73a545eb58": "Valda miljöer använder olika värden",
+   "3c65f5fcf5915911": "Blandat",
 diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
-index f8484820c6..23a17174e0 100644
+index 8ae54fe0fc..7649cd6c26 100644
 --- a/apps/mobile/src/i18n/translations/zh.json
 +++ b/apps/mobile/src/i18n/translations/zh.json
-@@ -3775,9 +3775,12 @@
-   "1c97d5a78ca1fdb6": "工作树子模块",
-   "45ed5c748cf9280f": "direnv environment",
-   "f186d4f1f24efc34": "Load direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "fd5631624b5e8872": "Default (from .envrc)",
-   "3da4debace63b2e5": "服务器和提供方更新",
-   "e48e93f44d89ea86": "更新",
-   "5a3a2f227353f1d9": "检查提供方更新",
+@@ -10950,9 +10950,12 @@
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "使用上方的筛选选择一个已连接的环境。",
+   "7c8d82793c9916ec": "direnv environment",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "28254fe56cdb686f": "Trust .envrc changes",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "bbc4ec01a9bcb880": "Development shell",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "0d7a98fe797b235f": "Default (from .envrc)",
+   "5debd2174f396089": "所选项目工作副本使用的值不同",
+   "2e07ac73a545eb58": "所选环境使用的值不同",
+   "3c65f5fcf5915911": "各不相同",
 diff --git a/apps/mobile/src/state/projectEnvironment.ts b/apps/mobile/src/state/projectEnvironment.ts
 index 5c3ad27ae0..afa94a0333 100644
 --- a/apps/mobile/src/state/projectEnvironment.ts
@@ -353,10 +371,10 @@ index 5c3ad27ae0..afa94a0333 100644
          run?.runId,
          run?.status,
 diff --git a/apps/server/src/auth/RpcAuthorization.ts b/apps/server/src/auth/RpcAuthorization.ts
-index a9b17fbcfc..bef0a62422 100644
+index 53c2e81a7b..e83c84ee6a 100644
 --- a/apps/server/src/auth/RpcAuthorization.ts
 +++ b/apps/server/src/auth/RpcAuthorization.ts
-@@ -212,6 +212,7 @@ export const RPC_REQUIRED_SCOPES = {
+@@ -225,6 +225,7 @@ export const RPC_REQUIRED_SCOPES = {
    [WS_METHODS.subscribeWorktreeSetup]: AuthOrchestrationReadScope,
    [WS_METHODS.worktreeSetupCancel]: AuthOrchestrationOperateScope,
    [WS_METHODS.projectEnvironmentStatus]: AuthOrchestrationReadScope,
@@ -365,10 +383,10 @@ index a9b17fbcfc..bef0a62422 100644
    [WS_METHODS.subscribeResourceTelemetry]: AuthDiagnosticsReadScope,
    [WS_METHODS.vcsRefreshStatus]: AuthOrchestrationReadScope,
 diff --git a/apps/server/src/observability/RpcInstrumentation.ts b/apps/server/src/observability/RpcInstrumentation.ts
-index 50d80f7da2..fff0f3fb70 100644
+index 23224a824d..b15f4b08a2 100644
 --- a/apps/server/src/observability/RpcInstrumentation.ts
 +++ b/apps/server/src/observability/RpcInstrumentation.ts
-@@ -198,6 +198,7 @@ const RPC_AGGREGATES = {
+@@ -209,6 +209,7 @@ const RPC_AGGREGATES = {
    [WS_METHODS.projectsSearchEntries]: "workspace",
    [WS_METHODS.projectsWriteFile]: "workspace",
    [WS_METHODS.projectEnvironmentStatus]: "workspace",
@@ -377,10 +395,10 @@ index 50d80f7da2..fff0f3fb70 100644
    [WS_METHODS.projectsEnsureScratch]: "orchestration",
    [WS_METHODS.projectsCreateNew]: "orchestration",
 diff --git a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
-index fbedda8738..bc8986f1f6 100644
+index 36c4b9ec21..1b34fb3b5a 100644
 --- a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
 +++ b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
-@@ -6223,6 +6223,7 @@ function runDirenvScenario(
+@@ -5340,6 +5340,7 @@ function runDirenvScenario(
              ]);
            }),
          allow: () => Effect.succeed({ _tag: "Allowed" }),
@@ -388,7 +406,7 @@ index fbedda8738..bc8986f1f6 100644
          inspect: () => Effect.succeedNone,
        }),
      ).pipe(
-@@ -6235,6 +6236,8 @@ function runDirenvScenario(
+@@ -5352,6 +5353,8 @@ function runDirenvScenario(
              prepare: () => Effect.succeed(true),
              enabled: () => Effect.succeed(true),
              commandEnvironment: () => Effect.die("unused"),
@@ -398,10 +416,10 @@ index fbedda8738..bc8986f1f6 100644
          ),
        ),
 diff --git a/apps/server/src/orchestration-v2/ProviderSessionManager.ts b/apps/server/src/orchestration-v2/ProviderSessionManager.ts
-index 1e494b48cb..e9c10bbe45 100644
+index 906c337aaa..cb460ae3a6 100644
 --- a/apps/server/src/orchestration-v2/ProviderSessionManager.ts
 +++ b/apps/server/src/orchestration-v2/ProviderSessionManager.ts
-@@ -574,17 +574,19 @@ export const layerWithOptions = (
+@@ -660,17 +660,19 @@ export const layerWithOptions = (
        const projectEnvironment = yield* Effect.serviceOption(
          ProjectEnvironmentService.ProjectEnvironmentService,
        );
@@ -425,7 +443,7 @@ index 1e494b48cb..e9c10bbe45 100644
          ),
        );
        /** The failure each thread was last told about, so restarts do not repeat it. */
-@@ -618,8 +620,10 @@ export const layerWithOptions = (
+@@ -704,8 +706,10 @@ export const layerWithOptions = (
          DirenvEnvironment.setThreadDirenvEnvironment(threadId, preloaded);
          if (cwd === null) return null;
          if (preloaded !== undefined) return { cwd, diff: preloaded } as SessionDirenvEnvironment;
@@ -438,7 +456,7 @@ index 1e494b48cb..e9c10bbe45 100644
          yield* Effect.annotateCurrentSpan({ "provider.direnv.result": result._tag });
          recordDirenvResult(threadId, result);
          const diff = result._tag === "Loaded" ? result.diff : undefined;
-@@ -635,10 +639,11 @@ export const layerWithOptions = (
+@@ -721,10 +725,11 @@ export const layerWithOptions = (
          function* (entry: LiveSessionEntry, threadId: ThreadId, cwd: string | null) {
            const loaded = entry.direnv?.diff;
            if (Option.isNone(direnv) || cwd === null) return { restart: false } as const;
@@ -454,10 +472,10 @@ index 1e494b48cb..e9c10bbe45 100644
            recordDirenvResult(threadId, result);
            switch (result._tag) {
 diff --git a/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts b/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
-index e2d2bf5bf3..95994b6ba0 100644
+index 1cabdc5fa9..77bdebc91a 100644
 --- a/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
 +++ b/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
-@@ -3013,6 +3013,7 @@ it.effect.each([
+@@ -2407,6 +2407,7 @@ it.effect.each([
          Layer.mock(ProjectEnvironmentService.ProjectEnvironmentService)({
            enabled: () => Effect.succeed(true),
            prepare: () => Effect.succeed(true),
@@ -466,10 +484,10 @@ index e2d2bf5bf3..95994b6ba0 100644
          Layer.mock(DirenvEnvironment.DirenvEnvironment)({ load: () => Effect.succeed(row.load) }),
        ),
 diff --git a/apps/server/src/orchestration-v2/ThreadLaunchService.ts b/apps/server/src/orchestration-v2/ThreadLaunchService.ts
-index c3ae723da2..6353cd9ccf 100644
+index cfe3f0c4da..5120478cda 100644
 --- a/apps/server/src/orchestration-v2/ThreadLaunchService.ts
 +++ b/apps/server/src/orchestration-v2/ThreadLaunchService.ts
-@@ -335,7 +335,11 @@ const make = Effect.gen(function* () {
+@@ -367,7 +367,11 @@ const make = Effect.gen(function* () {
        yield* setupTracker.stageStatus(threadId, "environment", "skipped", "not approved");
        return undefined;
      }
@@ -911,10 +929,10 @@ index 88ecd75fb5..670b0d6d1f 100644
  
  export const layer = Layer.effect(DirenvEnvironment, make());
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 0a3a870d95..c04cae391e 100644
+index 1c97080025..3fb445af7e 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
-@@ -3332,6 +3332,10 @@ export const layerWsRpc = (
+@@ -3552,6 +3552,10 @@ export const layerWsRpc = (
                  enabled: false,
                } as const)
              : projectEnvironment.value.status(input),
@@ -926,25 +944,25 @@ index 0a3a870d95..c04cae391e 100644
            Option.isNone(projectEnvironment)
              ? Effect.succeed({
 diff --git a/apps/web/src/components/chat/ThreadDirenvControl.tsx b/apps/web/src/components/chat/ThreadDirenvControl.tsx
-index 997d04907d..d444df62af 100644
+index 11ca120bbf..009ecc3aa7 100644
 --- a/apps/web/src/components/chat/ThreadDirenvControl.tsx
 +++ b/apps/web/src/components/chat/ThreadDirenvControl.tsx
 @@ -58,7 +58,9 @@ export function ThreadDirenvControl(props: {
          )}
        >
          {indicator === "on"
--          ? gt("On", { $context: "direnv environment status" })
+-          ? gt({ context: "direnv environment status" })`On`
 +          ? query.data?.devShell
-+            ? gt("On · {devShell}", { devShell: query.data.devShell })
-+            : gt("On", { $context: "direnv environment status" })
++            ? gt`On · ${{ devShell: query.data.devShell }}`
++            : gt({ context: "direnv environment status" })`On`
            : indicator === "approval"
-             ? gt("Needs approval")
-             : gt("Off", { $context: "direnv environment status" })}
+             ? gt`Needs approval`
+             : gt({ context: "direnv environment status" })`Off`}
 diff --git a/apps/web/src/components/settings/ProjectEnvironmentSettings.tsx b/apps/web/src/components/settings/ProjectEnvironmentSettings.tsx
-index fed3afe375..5fa86bbfc6 100644
+index 05700c3e8d..7050c3cb66 100644
 --- a/apps/web/src/components/settings/ProjectEnvironmentSettings.tsx
 +++ b/apps/web/src/components/settings/ProjectEnvironmentSettings.tsx
-@@ -1,16 +1,36 @@
+@@ -1,23 +1,43 @@
  import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 -import { useGT } from "gt-react";
 +import { T, useGT } from "gt-react";
@@ -980,18 +998,17 @@ index fed3afe375..5fa86bbfc6 100644
 +  const devShellOptions =
 +    devShell !== null && !devShells.includes(devShell) ? [...devShells, devShell] : devShells;
    return (
-     <SettingsSection id="project-environment" title={gt("direnv environment")}>
+     <SettingsSection id="project-environment" title={gt`direnv environment`}>
        <SettingsRow
-@@ -18,7 +38,7 @@ export function ProjectEnvironmentSettings() {
+         serverScoped
          settingKeys={["enableDirenvEnvironment"]}
          {...searchableSetting("project-direnv")}
-         description={gt(
--          "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+          "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-         )}
+-        description={gt`Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.`}
++        description={gt`Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.`}
          resetAction={
            settings.enableDirenvEnvironment !== DEFAULT_UNIFIED_SETTINGS.enableDirenvEnvironment ? (
-@@ -70,6 +90,55 @@ export function ProjectEnvironmentSettings() {
+             <SettingResetButton
+@@ -66,6 +86,53 @@ export function ProjectEnvironmentSettings() {
            />
          }
        />
@@ -1000,13 +1017,11 @@ index fed3afe375..5fa86bbfc6 100644
 +          serverScoped
 +          settingKeys={["direnvDevShell"]}
 +          {...searchableSetting("project-direnv-dev-shell")}
-+          description={gt(
-+            "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+          )}
++          description={gt`The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.`}
 +          resetAction={
 +            devShell !== null ? (
 +              <SettingResetButton
-+                ariaLabel={gt("Reset development shell to default")}
++                ariaLabel={gt`Reset development shell to default`}
 +                onClick={() => updateSettings({ direnvDevShell: null })}
 +              />
 +            ) : null
@@ -1021,11 +1036,11 @@ index fed3afe375..5fa86bbfc6 100644
 +                })
 +              }
 +            >
-+              <SelectTrigger size="sm" aria-label={gt("Development shell")}>
++              <SelectTrigger size="sm" aria-label={gt`Development shell`}>
 +                <SelectValue>
 +                  {(value: string | null) =>
 +                    value === null || value === DEFAULT_DEV_SHELL
-+                      ? gt("Default", { $context: "default flake dev shell" })
++                      ? gt({ context: "default flake dev shell" })`Default`
 +                      : value
 +                  }
 +                </SelectValue>
@@ -1048,10 +1063,10 @@ index fed3afe375..5fa86bbfc6 100644
    );
  }
 diff --git a/apps/web/src/components/settings/settingsSearch.ts b/apps/web/src/components/settings/settingsSearch.ts
-index e7d1d498a0..3701270c83 100644
+index cd7c3c151b..b78055fc92 100644
 --- a/apps/web/src/components/settings/settingsSearch.ts
 +++ b/apps/web/src/components/settings/settingsSearch.ts
-@@ -1382,6 +1382,13 @@ export const SETTINGS_SEARCH_ITEMS = [
+@@ -1460,6 +1460,13 @@ const SETTINGS_SEARCH_ITEMS = [
      scope: "project-defaults",
      searchTerms: [msg("direnv envrc approve allow changes automatically")],
    },
@@ -1066,395 +1081,423 @@ index e7d1d498a0..3701270c83 100644
      id: "environment-icon",
      title: msg("Environment icon"),
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index d2ea0f4165..840a4a632c 100644
+index ca4af966c3..441df46a69 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -4302,6 +4302,7 @@
-   "ba03873d5356238b": "+{percent} % in {duration} · {time}",
-   "78c1d280f021a28f": "Von {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "715118b0e1636ecd": "On · {devShell}",
-   "0d0556795bc6e65d": "On",
-   "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "Die Zwischenablage-API ist beim Kopieren der Admin-Anfrage nicht verfügbar.",
-@@ -9203,12 +9204,17 @@
+@@ -10681,6 +10681,7 @@
+   "cc79e9adf707d227": ["Von ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": ", ["left"], " % übrig über ", ["accounts"], " Konten"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "7e0bdeef8e19b15c": ["On · ", ["devShell"]],
+   "16b103129740a410": "An",
+   "a76d9d883fe12710": "Aus",
+   "3484ce88f43275a5": "Die Zwischenablage-API ist beim Kopieren der Admin-Anfrage nicht verfügbar.",
+@@ -17701,11 +17702,16 @@
+   "c6cf90f7bf8cd51f": "Worktree-Submodule",
    "2c2b437431e4cd1d": "Keine Anbieter verfügbar",
    "561c7b30cbf698ec": "Zuletzt ausgewählt",
-   "45ed5c748cf9280f": "direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "67dbb17daffb0535": "Reset direnv environment to default",
-   "f186d4f1f24efc34": "Load direnv environment",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "ea2ccc53851a2ae6": "Reset development shell to default",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "ea4d204dbc76ebb0": "Default",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "5698001f0319fc29": "Reset direnv environment to default",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
+   "28254fe56cdb686f": "Trust .envrc changes",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "caab616ffd777594": "Reset development shell to default",
++  "bbc4ec01a9bcb880": "Development shell",
++  "d72e65da3cc68c07": "Standard",
 +  "823b6adbd14839ae": "Default (from .envrc)",
-   "caceacc91363777f": "Projektdateien werden durchsucht…",
-   "5c05c11095f5fba8": "Projektdateien werden indiziert…",
-   "26b576ee6e175b29": "Keine passenden Bilddateien.",
-@@ -12034,6 +12040,7 @@
-   "756e41fd7e0b044c": "verfolgte ordner multi repo arbeitsbereich code-workspace neu scannen ordner hinzufügen",
-   "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-   "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-+  "59ad6a12a111e9ce": "direnv nix flake devshell dev shell use flake select",
-   "c349ea1db3f9e9f1": "Umgebungssymbol",
-   "18bd7981d6c50994": "rechner symbol seitenleiste mac mini studio laptop desktop server cloud vm",
-   "8ac2984f4e732091": "ausschalten einschalten deaktivieren aktivieren lokaler server agenten nur remote neustart",
+   "114072624c01ed47": "Projektdateien werden durchsucht…",
+   "7fed42bf1b2dc8d9": "Projektdateien werden indiziert…",
+   "de9855441857d0f2": "Keine passenden Bilddateien.",
+@@ -20993,6 +20999,7 @@
+   "fa837fdbe5649031": "verfolgte ordner multi repo arbeitsbereich code-workspace neu scannen ordner hinzufügen",
+   "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
+   "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
++  "91f04151fd2a4cd9": "direnv nix flake devshell dev shell use flake select",
+   "56530cce23d87a06": "Umgebungssymbol",
+   "1101a5eddb2993e3": "rechner symbol seitenleiste mac mini studio laptop desktop server cloud vm",
+   "5c848638dd4603b3": "ausschalten einschalten deaktivieren aktivieren lokaler server agenten nur remote neustart",
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 264cf93e00..ed9091bccd 100644
+index d5720feaa6..2bdc0824df 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -4301,6 +4301,7 @@
-   "ba03873d5356238b": "+{percent}% in {duration} · {time}",
-   "78c1d280f021a28f": "From {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "715118b0e1636ecd": "On · {devShell}",
-   "0d0556795bc6e65d": "On",
-   "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "Clipboard API is unavailable while copying admin request.",
-@@ -9211,12 +9212,17 @@
+@@ -10389,6 +10389,7 @@
+   "cc79e9adf707d227": ["From ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": ", ["left"], "% left across ", ["accounts"], " accounts"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "7e0bdeef8e19b15c": ["On · ", ["devShell"]],
+   "16b103129740a410": "On",
+   "a76d9d883fe12710": "Off",
+   "3484ce88f43275a5": "Clipboard API is unavailable while copying admin request.",
+@@ -17412,11 +17413,16 @@
+   "c6cf90f7bf8cd51f": "Worktree submodules",
    "2c2b437431e4cd1d": "No providers available",
    "561c7b30cbf698ec": "Last selected",
-   "45ed5c748cf9280f": "direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "67dbb17daffb0535": "Reset direnv environment to default",
-   "f186d4f1f24efc34": "Load direnv environment",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "ea2ccc53851a2ae6": "Reset development shell to default",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "ea4d204dbc76ebb0": "Default",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "5698001f0319fc29": "Reset direnv environment to default",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
+   "28254fe56cdb686f": "Trust .envrc changes",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "caab616ffd777594": "Reset development shell to default",
++  "bbc4ec01a9bcb880": "Development shell",
++  "d72e65da3cc68c07": "Default",
 +  "823b6adbd14839ae": "Default (from .envrc)",
-   "caceacc91363777f": "Searching project files…",
-   "5c05c11095f5fba8": "Indexing project files…",
-   "26b576ee6e175b29": "No matching image files.",
-@@ -12042,6 +12048,7 @@
-   "756e41fd7e0b044c": "tracked folders multi repo workspace code-workspace rescan add folder",
-   "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-   "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-+  "59ad6a12a111e9ce": "direnv nix flake devshell dev shell use flake select",
-   "c349ea1db3f9e9f1": "Environment icon",
-   "18bd7981d6c50994": "machine glyph sidebar mac mini studio laptop desktop server cloud vm",
-   "8ac2984f4e732091": "turn off on disable enable local server agents remote only restart",
+   "114072624c01ed47": "Searching project files…",
+   "7fed42bf1b2dc8d9": "Indexing project files…",
+   "de9855441857d0f2": "No matching image files.",
+@@ -20665,6 +20671,7 @@
+   "fa837fdbe5649031": "tracked folders multi repo workspace code-workspace rescan add folder",
+   "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
+   "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
++  "91f04151fd2a4cd9": "direnv nix flake devshell dev shell use flake select",
+   "56530cce23d87a06": "Environment icon",
+   "1101a5eddb2993e3": "machine glyph sidebar mac mini studio laptop desktop server cloud vm",
+   "5c848638dd4603b3": "turn off on disable enable local server agents remote only restart",
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index e229cd501e..77cd764dd2 100644
+index 09d59b3d2a..ee5a563388 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -4299,6 +4299,7 @@
-   "ba03873d5356238b": "+{percent} % en {duration} · {time}",
-   "78c1d280f021a28f": "De {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "715118b0e1636ecd": "On · {devShell}",
-   "0d0556795bc6e65d": "On",
-   "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "La API del portapapeles no está disponible al copiar la solicitud de administrador.",
-@@ -9201,12 +9202,17 @@
+@@ -10546,6 +10546,7 @@
+   "cc79e9adf707d227": ["De ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": queda un ", ["left"], " % entre ", ["accounts"], " cuentas"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "7e0bdeef8e19b15c": ["On · ", ["devShell"]],
+   "16b103129740a410": "Activado",
+   "a76d9d883fe12710": "Desactivado",
+   "3484ce88f43275a5": "La API del portapapeles no está disponible al copiar la solicitud de administrador.",
+@@ -17624,11 +17625,16 @@
+   "c6cf90f7bf8cd51f": "Submódulos de worktrees",
    "2c2b437431e4cd1d": "No hay proveedores disponibles",
    "561c7b30cbf698ec": "Última selección",
-   "45ed5c748cf9280f": "direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "67dbb17daffb0535": "Reset direnv environment to default",
-   "f186d4f1f24efc34": "Load direnv environment",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "ea2ccc53851a2ae6": "Reset development shell to default",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "ea4d204dbc76ebb0": "Default",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "5698001f0319fc29": "Reset direnv environment to default",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
+   "28254fe56cdb686f": "Trust .envrc changes",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "caab616ffd777594": "Reset development shell to default",
++  "bbc4ec01a9bcb880": "Development shell",
++  "d72e65da3cc68c07": "Predeterminado",
 +  "823b6adbd14839ae": "Default (from .envrc)",
-   "caceacc91363777f": "Buscando archivos del proyecto…",
-   "5c05c11095f5fba8": "Indexando archivos del proyecto…",
-   "26b576ee6e175b29": "No hay archivos de imagen coincidentes.",
-@@ -12027,6 +12033,7 @@
-   "756e41fd7e0b044c": "carpetas seguidas multi repo espacio de trabajo code-workspace volver a escanear añadir carpeta",
-   "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-   "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-+  "59ad6a12a111e9ce": "direnv nix flake devshell dev shell use flake select",
-   "c349ea1db3f9e9f1": "Icono del entorno",
-   "18bd7981d6c50994": "máquina glifo barra lateral mac mini studio portátil escritorio servidor nube vm",
-   "8ac2984f4e732091": "apagar encender desactivar activar servidor local agentes solo remoto reiniciar",
+   "114072624c01ed47": "Buscando archivos del proyecto…",
+   "7fed42bf1b2dc8d9": "Indexando archivos del proyecto…",
+   "de9855441857d0f2": "No hay archivos de imagen coincidentes.",
+@@ -20911,6 +20917,7 @@
+   "fa837fdbe5649031": "carpetas seguidas multi repo espacio de trabajo code-workspace volver a escanear añadir carpeta",
+   "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
+   "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
++  "91f04151fd2a4cd9": "direnv nix flake devshell dev shell use flake select",
+   "56530cce23d87a06": "Icono del entorno",
+   "1101a5eddb2993e3": "máquina glifo barra lateral mac mini studio portátil escritorio servidor nube vm",
+   "5c848638dd4603b3": "apagar encender desactivar activar servidor local agentes solo remoto reiniciar",
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 6812792e8f..eb2cee1bed 100644
+index 58f62539ff..53ff7638d7 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -4300,6 +4300,7 @@
-   "ba03873d5356238b": "+{percent} % dans {duration} · {time}",
-   "78c1d280f021a28f": "Depuis {sources}",
-   "e16b0b9b490c8bc7": "{label} : {value}",
-+  "715118b0e1636ecd": "On · {devShell}",
-   "0d0556795bc6e65d": "On",
-   "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "L’API Presse-papiers n’est pas disponible pour copier la demande à l’administrateur.",
-@@ -9203,12 +9204,17 @@
+@@ -10623,6 +10623,7 @@
+   "cc79e9adf707d227": ["Depuis ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], " : ", ["left"], " % restants sur ", ["accounts"], " comptes"],
+   "fb9a968239b0bfc2": [["label"], " : ", ["value"]],
++  "7e0bdeef8e19b15c": ["On · ", ["devShell"]],
+   "16b103129740a410": "Activé",
+   "a76d9d883fe12710": "Désactivé",
+   "3484ce88f43275a5": "L’API Presse-papiers n’est pas disponible pour copier la demande à l’administrateur.",
+@@ -17714,11 +17715,16 @@
+   "c6cf90f7bf8cd51f": "Sous-modules des worktrees",
    "2c2b437431e4cd1d": "Aucun fournisseur disponible",
    "561c7b30cbf698ec": "Dernière sélection",
-   "45ed5c748cf9280f": "direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "67dbb17daffb0535": "Reset direnv environment to default",
-   "f186d4f1f24efc34": "Load direnv environment",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "ea2ccc53851a2ae6": "Reset development shell to default",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "ea4d204dbc76ebb0": "Default",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "5698001f0319fc29": "Reset direnv environment to default",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
+   "28254fe56cdb686f": "Trust .envrc changes",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "caab616ffd777594": "Reset development shell to default",
++  "bbc4ec01a9bcb880": "Development shell",
++  "d72e65da3cc68c07": "Par défaut",
 +  "823b6adbd14839ae": "Default (from .envrc)",
-   "caceacc91363777f": "Recherche dans les fichiers du projet…",
-   "5c05c11095f5fba8": "Indexation des fichiers du projet…",
-   "26b576ee6e175b29": "Aucun fichier image correspondant.",
-@@ -12032,6 +12038,7 @@
-   "756e41fd7e0b044c": "dossiers suivis multi dépôt espace de travail code-workspace réanalyser ajouter dossier",
-   "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-   "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-+  "59ad6a12a111e9ce": "direnv nix flake devshell dev shell use flake select",
-   "c349ea1db3f9e9f1": "Icône de l’environnement",
-   "18bd7981d6c50994": "machine glyphe barre latérale mac mini studio portable bureau serveur cloud vm",
-   "8ac2984f4e732091": "désactiver activer serveur local agents distant uniquement redémarrer",
+   "114072624c01ed47": "Recherche dans les fichiers du projet…",
+   "7fed42bf1b2dc8d9": "Indexation des fichiers du projet…",
+   "de9855441857d0f2": "Aucun fichier image correspondant.",
+@@ -21041,6 +21047,7 @@
+   "fa837fdbe5649031": "dossiers suivis multi dépôt espace de travail code-workspace réanalyser ajouter dossier",
+   "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
+   "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
++  "91f04151fd2a4cd9": "direnv nix flake devshell dev shell use flake select",
+   "56530cce23d87a06": "Icône de l’environnement",
+   "1101a5eddb2993e3": "machine glyphe barre latérale mac mini studio portable bureau serveur cloud vm",
+   "5c848638dd4603b3": "désactiver activer serveur local agents distant uniquement redémarrer",
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 37e7a9622a..555cb2ee18 100644
+index 1e6f243fea..5661100a3c 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -4289,6 +4289,7 @@
-   "ba03873d5356238b": "{duration}後に +{percent}% · {time}",
-   "78c1d280f021a28f": "取得元: {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "715118b0e1636ecd": "On · {devShell}",
-   "0d0556795bc6e65d": "On",
-   "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "管理者へのリクエストをコピーする際にクリップボード API を利用できませんでした。",
-@@ -9158,12 +9159,17 @@
+@@ -10064,6 +10064,7 @@
+   "cc79e9adf707d227": ["取得元: ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": ", ["accounts"], " 個のアカウントで残り ", ["left"], "%"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "7e0bdeef8e19b15c": ["On · ", ["devShell"]],
+   "16b103129740a410": "オン",
+   "a76d9d883fe12710": "オフ",
+   "3484ce88f43275a5": "管理者へのリクエストをコピーする際にクリップボード API を利用できませんでした。",
+@@ -16776,11 +16777,16 @@
+   "c6cf90f7bf8cd51f": "ワークツリーのサブモジュール",
    "2c2b437431e4cd1d": "利用できるプロバイダーはありません",
    "561c7b30cbf698ec": "前回の選択",
-   "45ed5c748cf9280f": "direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "67dbb17daffb0535": "Reset direnv environment to default",
-   "f186d4f1f24efc34": "Load direnv environment",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "ea2ccc53851a2ae6": "Reset development shell to default",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "ea4d204dbc76ebb0": "Default",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "5698001f0319fc29": "Reset direnv environment to default",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
+   "28254fe56cdb686f": "Trust .envrc changes",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "caab616ffd777594": "Reset development shell to default",
++  "bbc4ec01a9bcb880": "Development shell",
++  "d72e65da3cc68c07": "デフォルト",
 +  "823b6adbd14839ae": "Default (from .envrc)",
-   "caceacc91363777f": "プロジェクトのファイルを検索しています…",
-   "5c05c11095f5fba8": "プロジェクトのファイルをインデックスしています…",
-   "26b576ee6e175b29": "一致する画像ファイルはありません。",
-@@ -11982,6 +11988,7 @@
-   "756e41fd7e0b044c": "追跡フォルダー マルチリポジトリ ワークスペース code-workspace 再スキャン フォルダーを追加 tracked folders multi repo",
-   "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-   "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-+  "59ad6a12a111e9ce": "direnv nix flake devshell dev shell use flake select",
-   "c349ea1db3f9e9f1": "環境のアイコン",
-   "18bd7981d6c50994": "マシン グリフ サイドバー Mac mini Studio ノートパソコン デスクトップ サーバー クラウド VM machine",
-   "8ac2984f4e732091": "オフ オン 無効 有効 ローカルサーバー エージェント リモートのみ 再起動 local server",
+   "114072624c01ed47": "プロジェクトのファイルを検索しています…",
+   "7fed42bf1b2dc8d9": "プロジェクトのファイルをインデックスしています…",
+   "de9855441857d0f2": "一致する画像ファイルはありません。",
+@@ -20027,6 +20033,7 @@
+   "fa837fdbe5649031": "追跡フォルダー マルチリポジトリ ワークスペース code-workspace 再スキャン フォルダーを追加 tracked folders multi repo",
+   "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
+   "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
++  "91f04151fd2a4cd9": "direnv nix flake devshell dev shell use flake select",
+   "56530cce23d87a06": "環境のアイコン",
+   "1101a5eddb2993e3": "マシン グリフ サイドバー Mac mini Studio ノートパソコン デスクトップ サーバー クラウド VM machine",
+   "5c848638dd4603b3": "オフ オン 無効 有効 ローカルサーバー エージェント リモートのみ 再起動 local server",
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 104a395759..636524cf4a 100644
+index 3a9a78b8cf..75fdd73df4 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -4286,6 +4286,7 @@
-   "ba03873d5356238b": "{duration} 후 +{percent}% · {time}",
-   "78c1d280f021a28f": "출처: {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "715118b0e1636ecd": "On · {devShell}",
-   "0d0556795bc6e65d": "On",
-   "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "관리자 요청을 복사하는 중 클립보드 API를 사용할 수 없습니다.",
-@@ -9161,12 +9162,17 @@
+@@ -9922,6 +9922,7 @@
+   "cc79e9adf707d227": ["출처: ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": 계정 ", ["accounts"], "개에서 ", ["left"], "% 남음"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "7e0bdeef8e19b15c": ["On · ", ["devShell"]],
+   "16b103129740a410": "켬",
+   "a76d9d883fe12710": "끔",
+   "3484ce88f43275a5": "관리자 요청을 복사하는 중 클립보드 API를 사용할 수 없습니다.",
+@@ -16681,11 +16682,16 @@
+   "c6cf90f7bf8cd51f": "워크트리 하위 모듈",
    "2c2b437431e4cd1d": "사용 가능한 제공자가 없습니다",
    "561c7b30cbf698ec": "마지막 선택",
-   "45ed5c748cf9280f": "direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "67dbb17daffb0535": "Reset direnv environment to default",
-   "f186d4f1f24efc34": "Load direnv environment",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "ea2ccc53851a2ae6": "Reset development shell to default",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "ea4d204dbc76ebb0": "Default",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "5698001f0319fc29": "Reset direnv environment to default",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
+   "28254fe56cdb686f": "Trust .envrc changes",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "caab616ffd777594": "Reset development shell to default",
++  "bbc4ec01a9bcb880": "Development shell",
++  "d72e65da3cc68c07": "기본값",
 +  "823b6adbd14839ae": "Default (from .envrc)",
-   "caceacc91363777f": "프로젝트 파일 검색 중…",
-   "5c05c11095f5fba8": "프로젝트 파일 색인 중…",
-   "26b576ee6e175b29": "일치하는 이미지 파일이 없습니다.",
-@@ -11978,6 +11984,7 @@
-   "756e41fd7e0b044c": "추적 폴더 멀티 저장소 작업 영역 code-workspace 다시 스캔 폴더 추가",
-   "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-   "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-+  "59ad6a12a111e9ce": "direnv nix flake devshell dev shell use flake select",
-   "c349ea1db3f9e9f1": "환경 아이콘",
-   "18bd7981d6c50994": "머신 아이콘 사이드바 mac mini studio 노트북 데스크톱 서버 클라우드 vm",
-   "8ac2984f4e732091": "끄기 켜기 사용 안 함 사용 로컬 서버 에이전트 원격 전용 다시 시작",
+   "114072624c01ed47": "프로젝트 파일 검색 중…",
+   "7fed42bf1b2dc8d9": "프로젝트 파일 색인 중…",
+   "de9855441857d0f2": "일치하는 이미지 파일이 없습니다.",
+@@ -19896,6 +19902,7 @@
+   "fa837fdbe5649031": "추적 폴더 멀티 저장소 작업 영역 code-workspace 다시 스캔 폴더 추가",
+   "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
+   "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
++  "91f04151fd2a4cd9": "direnv nix flake devshell dev shell use flake select",
+   "56530cce23d87a06": "환경 아이콘",
+   "1101a5eddb2993e3": "머신 아이콘 사이드바 mac mini studio 노트북 데스크톱 서버 클라우드 vm",
+   "5c848638dd4603b3": "끄기 켜기 사용 안 함 사용 로컬 서버 에이전트 원격 전용 다시 시작",
+diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
+index 4e0d7b79b7..c4ea55ae2b 100644
+--- a/apps/web/src/i18n/translations/pl.json
++++ b/apps/web/src/i18n/translations/pl.json
+@@ -11533,6 +11533,7 @@
+   "cc79e9adf707d227": ["Źródła: ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": pozostało ", ["left"], "% na ", ["accounts"], " kontach"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "7e0bdeef8e19b15c": ["On · ", ["devShell"]],
+   "16b103129740a410": "On",
+   "a76d9d883fe12710": "Off",
+   "3484ce88f43275a5": "Clipboard API jest niedostępne podczas kopiowania żądania do administratora.",
+@@ -19039,11 +19040,16 @@
+   "c6cf90f7bf8cd51f": "Submoduły worktree",
+   "2c2b437431e4cd1d": "Brak dostępnych dostawców",
+   "561c7b30cbf698ec": "Ostatnio wybrane",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "5698001f0319fc29": "Reset direnv environment to default",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
+   "28254fe56cdb686f": "Trust .envrc changes",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "caab616ffd777594": "Reset development shell to default",
++  "bbc4ec01a9bcb880": "Development shell",
++  "d72e65da3cc68c07": "Default",
++  "823b6adbd14839ae": "Default (from .envrc)",
+   "114072624c01ed47": "Przeszukiwanie plików projektu…",
+   "7fed42bf1b2dc8d9": "Indeksowanie plików projektu…",
+   "de9855441857d0f2": "Brak pasujących plików obrazów.",
+@@ -22413,6 +22419,7 @@
+   "fa837fdbe5649031": "śledzone foldery multi repo obszar roboczy code-workspace przeskanuj ponownie dodaj folder",
+   "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
+   "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
++  "91f04151fd2a4cd9": "direnv nix flake devshell dev shell use flake select",
+   "56530cce23d87a06": "Ikona środowiska",
+   "1101a5eddb2993e3": "maszyna glif panel boczny mac mini studio laptop pulpit serwer chmura vm",
+   "5c848638dd4603b3": "wyłącz włącz wyłącz włącz lokalny serwer agenci tylko zdalnie restart",
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 6991ce38ca..b94c08f383 100644
+index 73b0f8fb68..0a1a60fa91 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -4299,6 +4299,7 @@
-   "ba03873d5356238b": "+{percent}% em {duration} · {time}",
-   "78c1d280f021a28f": "De {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "715118b0e1636ecd": "On · {devShell}",
-   "0d0556795bc6e65d": "On",
-   "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "A API da área de transferência não está disponível ao copiar o pedido para o administrador.",
-@@ -9202,12 +9203,17 @@
+@@ -10586,6 +10586,7 @@
+   "cc79e9adf707d227": ["De ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": ", ["left"], "% restante em ", ["accounts"], " contas"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "7e0bdeef8e19b15c": ["On · ", ["devShell"]],
+   "16b103129740a410": "Ativado",
+   "a76d9d883fe12710": "Desativado",
+   "3484ce88f43275a5": "A API da área de transferência não está disponível ao copiar o pedido para o administrador.",
+@@ -17661,11 +17662,16 @@
+   "c6cf90f7bf8cd51f": "Submódulos do worktree",
    "2c2b437431e4cd1d": "Nenhum provedor disponível",
    "561c7b30cbf698ec": "Último selecionado",
-   "45ed5c748cf9280f": "direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "67dbb17daffb0535": "Reset direnv environment to default",
-   "f186d4f1f24efc34": "Load direnv environment",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "ea2ccc53851a2ae6": "Reset development shell to default",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "ea4d204dbc76ebb0": "Default",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "5698001f0319fc29": "Reset direnv environment to default",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
+   "28254fe56cdb686f": "Trust .envrc changes",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "caab616ffd777594": "Reset development shell to default",
++  "bbc4ec01a9bcb880": "Development shell",
++  "d72e65da3cc68c07": "Padrão",
 +  "823b6adbd14839ae": "Default (from .envrc)",
-   "caceacc91363777f": "Pesquisando arquivos do projeto…",
-   "5c05c11095f5fba8": "Indexando arquivos do projeto…",
-   "26b576ee6e175b29": "Nenhum arquivo de imagem correspondente.",
-@@ -12032,6 +12038,7 @@
-   "756e41fd7e0b044c": "pastas rastreadas multi repo workspace code-workspace reescanear adicionar pasta",
-   "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-   "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-+  "59ad6a12a111e9ce": "direnv nix flake devshell dev shell use flake select",
-   "c349ea1db3f9e9f1": "Ícone do ambiente",
-   "18bd7981d6c50994": "máquina glifo barra lateral mac mini studio notebook desktop servidor nuvem vm",
-   "8ac2984f4e732091": "desligar ligar desativar ativar servidor local agentes só remoto reiniciar",
+   "114072624c01ed47": "Pesquisando arquivos do projeto…",
+   "7fed42bf1b2dc8d9": "Indexando arquivos do projeto…",
+   "de9855441857d0f2": "Nenhum arquivo de imagem correspondente.",
+@@ -20949,6 +20955,7 @@
+   "fa837fdbe5649031": "pastas rastreadas multi repo workspace code-workspace reescanear adicionar pasta",
+   "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
+   "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
++  "91f04151fd2a4cd9": "direnv nix flake devshell dev shell use flake select",
+   "56530cce23d87a06": "Ícone do ambiente",
+   "1101a5eddb2993e3": "máquina glifo barra lateral mac mini studio notebook desktop servidor nuvem vm",
+   "5c848638dd4603b3": "desligar ligar desativar ativar servidor local agentes só remoto reiniciar",
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 3e2c9bae1b..20079a1c14 100644
+index 4ddc574162..eb966469ee 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -4299,6 +4299,7 @@
-   "ba03873d5356238b": "+{percent}% через {duration} · {time}",
-   "78c1d280f021a28f": "Источник: {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "715118b0e1636ecd": "On · {devShell}",
-   "0d0556795bc6e65d": "On",
-   "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "API буфера обмена недоступен при копировании запроса администратору.",
-@@ -9203,12 +9204,17 @@
+@@ -11455,6 +11455,7 @@
+   "cc79e9adf707d227": ["Источник: ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": осталось ", ["left"], "% на ", ["accounts"], " аккаунтах"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "7e0bdeef8e19b15c": ["On · ", ["devShell"]],
+   "16b103129740a410": "Вкл.",
+   "a76d9d883fe12710": "Выкл.",
+   "3484ce88f43275a5": "API буфера обмена недоступен при копировании запроса администратору.",
+@@ -18838,11 +18839,16 @@
+   "c6cf90f7bf8cd51f": "Подмодули рабочих деревьев",
    "2c2b437431e4cd1d": "Нет доступных провайдеров",
    "561c7b30cbf698ec": "Последний выбранный",
-   "45ed5c748cf9280f": "direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "67dbb17daffb0535": "Reset direnv environment to default",
-   "f186d4f1f24efc34": "Load direnv environment",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "ea2ccc53851a2ae6": "Reset development shell to default",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "ea4d204dbc76ebb0": "Default",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "5698001f0319fc29": "Reset direnv environment to default",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
+   "28254fe56cdb686f": "Trust .envrc changes",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "caab616ffd777594": "Reset development shell to default",
++  "bbc4ec01a9bcb880": "Development shell",
++  "d72e65da3cc68c07": "По умолчанию",
 +  "823b6adbd14839ae": "Default (from .envrc)",
-   "caceacc91363777f": "Поиск файлов проекта…",
-   "5c05c11095f5fba8": "Индексация файлов проекта…",
-   "26b576ee6e175b29": "Нет подходящих изображений.",
-@@ -12033,6 +12039,7 @@
-   "756e41fd7e0b044c": "отслеживаемые папки несколько репозиториев рабочая область code-workspace пересканировать добавить папку",
-   "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-   "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-+  "59ad6a12a111e9ce": "direnv nix flake devshell dev shell use flake select",
-   "c349ea1db3f9e9f1": "Значок окружения",
-   "18bd7981d6c50994": "значок компьютера боковая панель mac mini studio ноутбук десктоп сервер облако vm",
-   "8ac2984f4e732091": "выключить включить отключить локальный сервер агенты только удалённо перезапуск",
+   "114072624c01ed47": "Поиск файлов проекта…",
+   "7fed42bf1b2dc8d9": "Индексация файлов проекта…",
+   "de9855441857d0f2": "Нет подходящих изображений.",
+@@ -22236,6 +22242,7 @@
+   "fa837fdbe5649031": "отслеживаемые папки несколько репозиториев рабочая область code-workspace пересканировать добавить папку",
+   "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
+   "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
++  "91f04151fd2a4cd9": "direnv nix flake devshell dev shell use flake select",
+   "56530cce23d87a06": "Значок окружения",
+   "1101a5eddb2993e3": "значок компьютера боковая панель mac mini studio ноутбук десктоп сервер облако vm",
+   "5c848638dd4603b3": "выключить включить отключить локальный сервер агенты только удалённо перезапуск",
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 595e787ae2..9011d00a56 100644
+index 1ff58e1934..098c255859 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -4300,6 +4300,7 @@
-   "ba03873d5356238b": "+{percent} % om {duration} · {time}",
-   "78c1d280f021a28f": "Från {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "715118b0e1636ecd": "On · {devShell}",
-   "0d0556795bc6e65d": "On",
-   "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "Urklipps-API:t är inte tillgängligt vid kopiering av administratörsbegäran.",
-@@ -9209,12 +9210,17 @@
+@@ -10511,6 +10511,7 @@
+   "cc79e9adf707d227": ["Från ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": ", ["left"], " % kvar över ", ["accounts"], " konton"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "7e0bdeef8e19b15c": ["On · ", ["devShell"]],
+   "16b103129740a410": "På",
+   "a76d9d883fe12710": "Av",
+   "3484ce88f43275a5": "Urklipps-API:t är inte tillgängligt vid kopiering av administratörsbegäran.",
+@@ -17528,11 +17529,16 @@
+   "c6cf90f7bf8cd51f": "Worktree-submoduler",
    "2c2b437431e4cd1d": "Inga leverantörer tillgängliga",
    "561c7b30cbf698ec": "Senast vald",
-   "45ed5c748cf9280f": "direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "67dbb17daffb0535": "Reset direnv environment to default",
-   "f186d4f1f24efc34": "Load direnv environment",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "ea2ccc53851a2ae6": "Reset development shell to default",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "ea4d204dbc76ebb0": "Default",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "5698001f0319fc29": "Reset direnv environment to default",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
+   "28254fe56cdb686f": "Trust .envrc changes",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "caab616ffd777594": "Reset development shell to default",
++  "bbc4ec01a9bcb880": "Development shell",
++  "d72e65da3cc68c07": "Standard",
 +  "823b6adbd14839ae": "Default (from .envrc)",
-   "caceacc91363777f": "Söker i projektfiler…",
-   "5c05c11095f5fba8": "Indexerar projektfiler…",
-   "26b576ee6e175b29": "Inga matchande bildfiler.",
-@@ -12040,6 +12046,7 @@
-   "756e41fd7e0b044c": "spårade mappar multi repo arbetsyta code-workspace skanna om lägg till mapp",
-   "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-   "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-+  "59ad6a12a111e9ce": "direnv nix flake devshell dev shell use flake select",
-   "c349ea1db3f9e9f1": "Miljöns ikon",
-   "18bd7981d6c50994": "dator symbol sidofält mac mini studio laptop skrivbord server moln vm",
-   "8ac2984f4e732091": "stäng av slå på inaktivera aktivera lokal server agenter bara fjärr starta om",
+   "114072624c01ed47": "Söker i projektfiler…",
+   "7fed42bf1b2dc8d9": "Indexerar projektfiler…",
+   "de9855441857d0f2": "Inga matchande bildfiler.",
+@@ -20820,6 +20826,7 @@
+   "fa837fdbe5649031": "spårade mappar multi repo arbetsyta code-workspace skanna om lägg till mapp",
+   "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
+   "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
++  "91f04151fd2a4cd9": "direnv nix flake devshell dev shell use flake select",
+   "56530cce23d87a06": "Miljöns ikon",
+   "1101a5eddb2993e3": "dator symbol sidofält mac mini studio laptop skrivbord server moln vm",
+   "5c848638dd4603b3": "stäng av slå på inaktivera aktivera lokal server agenter bara fjärr starta om",
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index a41dc2096b..61ff7d8e5b 100644
+index 4ffce1b69a..3dae8b882a 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -4305,6 +4305,7 @@
-   "ba03873d5356238b": "{duration}后 +{percent}% · {time}",
-   "78c1d280f021a28f": "来自 {sources}",
-   "e16b0b9b490c8bc7": "{label}：{value}",
-+  "715118b0e1636ecd": "On · {devShell}",
-   "0d0556795bc6e65d": "On",
-   "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "复制管理员请求时剪贴板 API 不可用。",
-@@ -9218,12 +9219,17 @@
+@@ -9705,6 +9705,7 @@
+   "cc79e9adf707d227": ["来自 ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], "：", ["accounts"], " 个账号共剩余 ", ["left"], "%"],
+   "fb9a968239b0bfc2": [["label"], "：", ["value"]],
++  "7e0bdeef8e19b15c": ["On · ", ["devShell"]],
+   "16b103129740a410": "开启",
+   "a76d9d883fe12710": "关闭",
+   "3484ce88f43275a5": "复制管理员请求时剪贴板 API 不可用。",
+@@ -16383,11 +16384,16 @@
+   "c6cf90f7bf8cd51f": "工作树子模块",
    "2c2b437431e4cd1d": "没有可用的提供方",
    "561c7b30cbf698ec": "上次选择",
-   "45ed5c748cf9280f": "direnv environment",
--  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "66e83fb46a4227ab": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
-   "67dbb17daffb0535": "Reset direnv environment to default",
-   "f186d4f1f24efc34": "Load direnv environment",
-   "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-   "ab3818ce8734cd66": "Trust .envrc changes",
-+  "9e46f95f68d37e2d": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
-+  "ea2ccc53851a2ae6": "Reset development shell to default",
-+  "2f72bb83e0b5cd92": "Development shell",
-+  "ea4d204dbc76ebb0": "Default",
+-  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "37c6ba86fa67c594": "Load the project's .envrc for agents, worktree setup scripts, and Git hooks. T3 Code asks before loading each new .envrc.",
+   "5698001f0319fc29": "Reset direnv environment to default",
+   "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
+   "28254fe56cdb686f": "Trust .envrc changes",
++  "ebf1cebb6a297012": "The flake dev shell use flake loads in T3 Code. Your own terminal keeps the shell the .envrc names.",
++  "caab616ffd777594": "Reset development shell to default",
++  "bbc4ec01a9bcb880": "Development shell",
++  "d72e65da3cc68c07": "默认",
 +  "823b6adbd14839ae": "Default (from .envrc)",
-   "caceacc91363777f": "正在搜索项目文件…",
-   "5c05c11095f5fba8": "正在索引项目文件…",
-   "26b576ee6e175b29": "没有匹配的图片文件。",
-@@ -12056,6 +12062,7 @@
-   "756e41fd7e0b044c": "跟踪的文件夹 多仓库 工作区 code-workspace 重新扫描 添加文件夹",
-   "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-   "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-+  "59ad6a12a111e9ce": "direnv nix flake devshell dev shell use flake select",
-   "c349ea1db3f9e9f1": "环境图标",
-   "18bd7981d6c50994": "机器 图标 侧边栏 mac mini studio 笔记本 台式机 服务器 云 vm",
-   "8ac2984f4e732091": "关闭 开启 禁用 启用 本地服务器 智能体 仅远程 重启",
+   "114072624c01ed47": "正在搜索项目文件…",
+   "7fed42bf1b2dc8d9": "正在索引项目文件…",
+   "de9855441857d0f2": "没有匹配的图片文件。",
+@@ -19559,6 +19565,7 @@
+   "fa837fdbe5649031": "跟踪的文件夹 多仓库 工作区 code-workspace 重新扫描 添加文件夹",
+   "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
+   "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
++  "91f04151fd2a4cd9": "direnv nix flake devshell dev shell use flake select",
+   "56530cce23d87a06": "环境图标",
+   "1101a5eddb2993e3": "机器 图标 侧边栏 mac mini studio 笔记本 台式机 服务器 云 vm",
+   "5c848638dd4603b3": "关闭 开启 禁用 启用 本地服务器 智能体 仅远程 重启",
 diff --git a/apps/web/src/state/projectEnvironment.ts b/apps/web/src/state/projectEnvironment.ts
 index 5c3ad27ae0..afa94a0333 100644
 --- a/apps/web/src/state/projectEnvironment.ts
@@ -1468,10 +1511,10 @@ index 5c3ad27ae0..afa94a0333 100644
          run?.runId,
          run?.status,
 diff --git a/docs/user/project-settings.md b/docs/user/project-settings.md
-index 6d38b1022c..fb327636ba 100644
+index 003d3f0906..6838cd3a9a 100644
 --- a/docs/user/project-settings.md
 +++ b/docs/user/project-settings.md
-@@ -68,6 +68,11 @@ run inside T3 Code through the Cursor SDK, which has no way to pass them an envi
+@@ -70,6 +70,11 @@ run inside T3 Code through the Cursor SDK, which has no way to pass them an envi
  not get the project's `.envrc`. OpenCode 2 runs one server for all of an instance's projects, so its
  agents do not get it either.
  
@@ -1548,10 +1591,10 @@ index 1f0c69bead..926e2cefda 100644
    approved: Schema.Boolean,
    /** Why nothing was approved. */
 diff --git a/packages/contracts/src/rpc.ts b/packages/contracts/src/rpc.ts
-index 569adc8e52..9da6f0f27a 100644
+index 76a64349c6..d7c32a5295 100644
 --- a/packages/contracts/src/rpc.ts
 +++ b/packages/contracts/src/rpc.ts
-@@ -147,6 +147,7 @@ import {
+@@ -162,6 +162,7 @@ import {
    ProjectEnvironmentApproveResult,
    ProjectEnvironmentStatus,
    ProjectEnvironmentStatusInput,
@@ -1559,15 +1602,15 @@ index 569adc8e52..9da6f0f27a 100644
  } from "./projectEnvironment.ts";
  import {
    WorktreeSetupCancelInput,
-@@ -748,6 +749,7 @@ export const WS_METHODS = {
+@@ -783,6 +784,7 @@ export const WS_METHODS = {
    worktreeSetupCancel: "worktreeSetup.cancel",
    projectEnvironmentStatus: "projectEnvironment.status",
    projectEnvironmentApprove: "projectEnvironment.approve",
 +  projectEnvironmentDevShells: "projectEnvironment.devShells",
    subscribeTerminalMetadata: "subscribeTerminalMetadata",
    subscribePreviewEvents: "subscribePreviewEvents",
-   subscribeDiscoveredLocalServers: "subscribeDiscoveredLocalServers",
-@@ -1902,6 +1904,12 @@ const WsProjectEnvironmentStatusRpc = Rpc.make(WS_METHODS.projectEnvironmentStat
+   subscribeHtmlPreviewTheme: "subscribeHtmlPreviewTheme",
+@@ -2053,6 +2055,12 @@ const WsProjectEnvironmentStatusRpc = Rpc.make(WS_METHODS.projectEnvironmentStat
    error: EnvironmentAuthorizationError,
  });
  
@@ -1580,7 +1623,7 @@ index 569adc8e52..9da6f0f27a 100644
  const WsProjectEnvironmentApproveRpc = Rpc.make(WS_METHODS.projectEnvironmentApprove, {
    payload: ProjectEnvironmentApproveInput,
    success: ProjectEnvironmentApproveResult,
-@@ -2709,6 +2717,7 @@ export const WsRpcGroup = RpcGroup.make(
+@@ -2890,6 +2898,7 @@ export const WsRpcGroup = RpcGroup.make(
    WsWorktreeSetupCancelRpc,
    WsProjectEnvironmentStatusRpc,
    WsProjectEnvironmentApproveRpc,
@@ -1589,10 +1632,10 @@ index 569adc8e52..9da6f0f27a 100644
    WsVcsRefreshStatusRpc,
    WsGitRunStackedActionRpc,
 diff --git a/packages/contracts/src/settings.ts b/packages/contracts/src/settings.ts
-index f539f9e175..4070c10cbf 100644
+index 746d9fb39a..f5cee1a921 100644
 --- a/packages/contracts/src/settings.ts
 +++ b/packages/contracts/src/settings.ts
-@@ -35,6 +35,7 @@ import {
+@@ -36,6 +36,7 @@ import {
    ProviderOptionSelections,
  } from "./model.ts";
  import { ModelSelection } from "./modelSelection.ts";
@@ -1600,7 +1643,7 @@ index f539f9e175..4070c10cbf 100644
  import { ProjectScript, type ProjectMutation } from "./project.ts";
  import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
  import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
-@@ -1221,6 +1222,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
+@@ -1242,6 +1243,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
    "enableAgentDeviceAccess",
    "enableDirenvEnvironment",
    "trustDirenvChanges",
@@ -1608,7 +1651,7 @@ index f539f9e175..4070c10cbf 100644
    "textGenerationModelSelection",
    "threadTitleInstructions",
    "sourceControlWriterModelSelection",
-@@ -1261,6 +1263,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
+@@ -1284,6 +1286,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
    enableAgentDeviceAccess: Schema.optionalKey(Schema.Boolean),
    enableDirenvEnvironment: Schema.optionalKey(Schema.Boolean),
    trustDirenvChanges: Schema.optionalKey(Schema.Boolean),
@@ -1616,7 +1659,7 @@ index f539f9e175..4070c10cbf 100644
    textGenerationModelSelection: Schema.optionalKey(ModelSelection),
    threadTitleInstructions: Schema.optionalKey(TrimmedString),
    sourceControlWriterModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
-@@ -1504,6 +1507,10 @@ export const ServerSettings = Schema.Struct({
+@@ -1534,6 +1537,10 @@ export const ServerSettings = Schema.Struct({
    enableDirenvEnvironment: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
    /** Approve every change to an approved project's `.envrc` without asking. */
    trustDirenvChanges: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -1627,14 +1670,14 @@ index f539f9e175..4070c10cbf 100644
    /** Enabling the Device panel must not grant providers device control. */
    enableDeviceSupport: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
    deviceOnboardingCompleted: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-@@ -1970,6 +1977,7 @@ export const ServerSettingsPatch = Schema.Struct({
+@@ -2009,6 +2016,7 @@ export const ServerSettingsPatch = Schema.Struct({
    enableAgentDeviceAccess: Schema.optionalKey(Schema.Boolean),
    enableDirenvEnvironment: Schema.optionalKey(Schema.Boolean),
    trustDirenvChanges: Schema.optionalKey(Schema.Boolean),
 +  direnvDevShell: Schema.optionalKey(Schema.NullOr(DirenvDevShell)),
    enableDeviceSupport: Schema.optionalKey(Schema.Boolean),
    deviceOnboardingCompleted: Schema.optionalKey(Schema.Boolean),
-   deviceHosts: Schema.optionalKey(SshDeviceHostConfigs),
+   githubStarPromptDismissed: Schema.optionalKey(Schema.Boolean),
 -- 
 2.56.0
 
