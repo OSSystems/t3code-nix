@@ -1,31 +1,32 @@
-From ad8bf28c61ac81b00e506d760a84f7a79d9925ac Mon Sep 17 00:00:00 2001
-From: Otavio Salvador <otavio@ossystems.com.br>
-Date: Fri, 30 Oct 2026 08:00:08 -0300
+From bc2cb5025c6abfc0cdb15e0b2579151f5a3fbb39 Mon Sep 17 00:00:00 2001
+From: Otavio Salvador <otavio@ossystems.tech>
+Date: Sun, 6 Dec 2026 09:06:39 -0300
 Subject: [PATCH 09/15] feat(mobile): ask to approve a project's .envrc and add
  direnv settings
 
 The new task and thread screens show the same approval banner as the web, and the worktrees
 settings page gains the project's direnv and trust-changes settings.
 ---
- .../SettingsServerControlsRouteScreen.tsx     |  24 +++
+ .../SettingsServerControlsRouteScreen.tsx     |  20 +++
  .../features/threads/NewTaskDraftScreen.tsx   |   9 +
  .../threads/ProjectEnvironmentBanner.tsx      | 155 ++++++++++++++++++
  .../features/threads/ThreadDetailScreen.tsx   |   7 +
- apps/mobile/src/i18n/translations/de.json     |  13 ++
- apps/mobile/src/i18n/translations/en.json     |  13 ++
- apps/mobile/src/i18n/translations/es.json     |  13 ++
- apps/mobile/src/i18n/translations/fr.json     |  13 ++
- apps/mobile/src/i18n/translations/ja.json     |  13 ++
- apps/mobile/src/i18n/translations/ko.json     |  13 ++
- apps/mobile/src/i18n/translations/pt-BR.json  |  13 ++
- apps/mobile/src/i18n/translations/ru.json     |  13 ++
- apps/mobile/src/i18n/translations/sv.json     |  13 ++
- apps/mobile/src/i18n/translations/zh.json     |  13 ++
- 14 files changed, 325 insertions(+)
+ apps/mobile/src/i18n/translations/de.json     |  12 ++
+ apps/mobile/src/i18n/translations/en.json     |  12 ++
+ apps/mobile/src/i18n/translations/es.json     |  12 ++
+ apps/mobile/src/i18n/translations/fr.json     |  12 ++
+ apps/mobile/src/i18n/translations/ja.json     |  12 ++
+ apps/mobile/src/i18n/translations/ko.json     |  12 ++
+ apps/mobile/src/i18n/translations/pl.json     |  12 ++
+ apps/mobile/src/i18n/translations/pt-BR.json  |  12 ++
+ apps/mobile/src/i18n/translations/ru.json     |  12 ++
+ apps/mobile/src/i18n/translations/sv.json     |  12 ++
+ apps/mobile/src/i18n/translations/zh.json     |  12 ++
+ 15 files changed, 323 insertions(+)
  create mode 100644 apps/mobile/src/features/threads/ProjectEnvironmentBanner.tsx
 
 diff --git a/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx
-index c48328d62d..d0166a266b 100644
+index fabe6373b5..e4daa69747 100644
 --- a/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx
 +++ b/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx
 @@ -71,6 +71,8 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
@@ -37,27 +38,23 @@ index c48328d62d..d0166a266b 100644
    ],
    maintenance: ["continueThreadsAfterServerUpdate"],
  };
-@@ -507,6 +509,28 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
+@@ -500,6 +502,24 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                      />
                    ))}
                  </SettingsSection>
-+                <SettingsSection title={gt("direnv environment")}>
++                <SettingsSection title={gt`direnv environment`}>
 +                  <SettingsSwitchRow
 +                    icon="terminal"
-+                    label={gt("Load direnv environment")}
-+                    subtitle={gt(
-+                      "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+                    )}
++                    label={gt`Load direnv environment`}
++                    subtitle={gt`Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.`}
 +                    value={uniform("enableDirenvEnvironment")}
 +                    disabled={disabledFor("enableDirenvEnvironment")}
 +                    onValueChange={(value) => write({ enableDirenvEnvironment: value })}
 +                  />
 +                  <SettingsSwitchRow
 +                    icon="checkmark.circle"
-+                    label={gt("Trust .envrc changes")}
-+                    subtitle={gt(
-+                      "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+                    )}
++                    label={gt`Trust .envrc changes`}
++                    subtitle={gt`Approve changes to an approved .envrc without asking. Only for repositories you fully control.`}
 +                    value={uniform("trustDirenvChanges")}
 +                    disabled={disabledFor("trustDirenvChanges")}
 +                    onValueChange={(value) => write({ trustDirenvChanges: value })}
@@ -67,7 +64,7 @@ index c48328d62d..d0166a266b 100644
                    key={targetsKey}
                    mode={uniform("branchNamingMode")}
 diff --git a/apps/mobile/src/features/threads/NewTaskDraftScreen.tsx b/apps/mobile/src/features/threads/NewTaskDraftScreen.tsx
-index 88f377790b..abd243aced 100644
+index db2c318917..e5fb4ff1d0 100644
 --- a/apps/mobile/src/features/threads/NewTaskDraftScreen.tsx
 +++ b/apps/mobile/src/features/threads/NewTaskDraftScreen.tsx
 @@ -71,6 +71,7 @@ import { projectEnvironment } from "../../state/projects";
@@ -78,7 +75,7 @@ index 88f377790b..abd243aced 100644
  import {
    describeUnavailableModelSelection,
    isModelSelectionUnavailable,
-@@ -1009,6 +1010,14 @@ export function NewTaskDraftScreen(props: {
+@@ -1002,6 +1003,14 @@ export function NewTaskDraftScreen(props: {
  
    const draftControls = (viewportHeight: number) => (
      <View className="pb-1">
@@ -95,7 +92,7 @@ index 88f377790b..abd243aced 100644
            <ProjectCloneBanner
 diff --git a/apps/mobile/src/features/threads/ProjectEnvironmentBanner.tsx b/apps/mobile/src/features/threads/ProjectEnvironmentBanner.tsx
 new file mode 100644
-index 0000000000..16a33fa0c6
+index 0000000000..3c3b761050
 --- /dev/null
 +++ b/apps/mobile/src/features/threads/ProjectEnvironmentBanner.tsx
 @@ -0,0 +1,155 @@
@@ -165,7 +162,7 @@ index 0000000000..16a33fa0c6
 +    });
 +    setPending(false);
 +    if (result._tag === "Success" && !result.value.approved) {
-+      Alert.alert(gt("Could not approve the .envrc"), result.value.error);
++      Alert.alert(gt`Could not approve the .envrc`, result.value.error);
 +    }
 +    query.refresh();
 +  };
@@ -194,14 +191,14 @@ index 0000000000..16a33fa0c6
 +        )}
 +      >
 +        <Text className="font-t3-medium text-sm">
-+          {changed ? gt("The project's .envrc changed") : gt("direnv environment found")}
++          {changed ? gt`The project's .envrc changed` : gt`direnv environment found`}
 +        </Text>
 +        <Text className="mt-0.5 text-xs text-foreground-muted">
 +          {review.tooLarge
-+            ? gt("This .envrc is too large to review here. Run direnv allow in the project.")
++            ? gt`This .envrc is too large to review here. Run direnv allow in the project.`
 +            : changed
-+              ? gt("Agents keep their environment until you approve the change.")
-+              : gt("Load its .envrc for agents and worktree setup on this machine?")}
++              ? gt`Agents keep their environment until you approve the change.`
++              : gt`Load its .envrc for agents and worktree setup on this machine?`}
 +        </Text>
 +        {review.tooLarge ? null : (
 +          <ScrollView className="mt-2 max-h-32 rounded-lg bg-subtle px-2.5 py-2">
@@ -229,13 +226,13 @@ index 0000000000..16a33fa0c6
 +        )}
 +        <View className="mt-2 flex-row flex-wrap justify-end gap-2">
 +          <Button
-+            label={gt("Not now")}
++            label={gt`Not now`}
 +            tone="secondary"
 +            onPress={() => projectEnvironment.dismiss(appAtomRegistry, target, dismissKey)}
 +          />
 +          {canApprove && canTurnOff ? (
 +            <Button
-+              label={gt("Turn off", { $context: "turn off direnv for the project" })}
++              label={gt({ context: "turn off direnv for the project" })`Turn off`}
 +              tone="secondary"
 +              disabled={pending}
 +              onPress={() => void onTurnOff()}
@@ -243,7 +240,7 @@ index 0000000000..16a33fa0c6
 +          ) : null}
 +          {canApprove && !review.tooLarge ? (
 +            <Button
-+              label={changed ? gt("Approve change") : gt("Approve")}
++              label={changed ? gt`Approve change` : gt`Approve`}
 +              tone="primary"
 +              disabled={pending}
 +              onPress={() => void onApprove()}
@@ -255,10 +252,10 @@ index 0000000000..16a33fa0c6
 +  );
 +}
 diff --git a/apps/mobile/src/features/threads/ThreadDetailScreen.tsx b/apps/mobile/src/features/threads/ThreadDetailScreen.tsx
-index df71dde488..017e741a45 100644
+index fff1e04343..923353b5d2 100644
 --- a/apps/mobile/src/features/threads/ThreadDetailScreen.tsx
 +++ b/apps/mobile/src/features/threads/ThreadDetailScreen.tsx
-@@ -183,6 +183,7 @@ import { PendingApprovalCard } from "./PendingApprovalCard";
+@@ -196,6 +196,7 @@ import { PendingApprovalCard } from "./PendingApprovalCard";
  import { ComposerErrorNotice } from "./ComposerErrorNotice";
  import { ManagedRuntimeModeNotice } from "./ManagedRuntimeModeNotice";
  import { FreshSessionNotice } from "./FreshSessionNotice";
@@ -266,7 +263,7 @@ index df71dde488..017e741a45 100644
  import { ComposerFeedback } from "./ComposerFeedback";
  import { ComposerUsageLimits } from "./ComposerUsageLimits";
  import { PendingUserInputCard } from "./PendingUserInputCard";
-@@ -1762,6 +1763,12 @@ function ThreadDetailBody(
+@@ -1828,6 +1829,12 @@ function ThreadDetailBody(
                      {freshSessionAvailable ? (
                        <FreshSessionNotice threadKey={selectedThreadKey} />
                      ) : null}
@@ -280,315 +277,335 @@ index df71dde488..017e741a45 100644
                        <ManagedRuntimeModeNotice
                          threadKey={selectedThreadKey}
 diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
-index 5c65a8d415..ddec5a1af9 100644
+index bf72265eec..a5278db43a 100644
 --- a/apps/mobile/src/i18n/translations/de.json
 +++ b/apps/mobile/src/i18n/translations/de.json
-@@ -3776,6 +3776,11 @@
-   "88553740587a9beb": "Vom Remote starten",
-   "ae0b91ed52736998": "Verwendet den neuesten Commit des verfolgten Remote-Branches des Basis-Branches, auch wenn der Name abweicht. Andernfalls den gleichnamigen Branch auf origin. Fehlt dieser Remote-Branch, wird dein lokaler Branch verwendet.",
-   "1c97d5a78ca1fdb6": "Worktree-Submodule",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "3da4debace63b2e5": "Server- und Anbieter-Updates",
-   "e48e93f44d89ea86": "Updates",
-   "5a3a2f227353f1d9": "Anbieter-Updates prüfen",
-@@ -4519,6 +4524,14 @@
+@@ -11991,6 +11991,10 @@
+   ],
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Verwende den Filter oben, um eine verbundene Umgebung auszuwählen.",
++  "7c8d82793c9916ec": "direnv environment",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "28254fe56cdb686f": "Trust .envrc changes",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5debd2174f396089": "Ausgewählte Projekt-Checkouts verwenden unterschiedliche Werte",
+   "2e07ac73a545eb58": "Ausgewählte Umgebungen verwenden unterschiedliche Werte",
+   "3c65f5fcf5915911": "Gemischt",
+@@ -12511,6 +12515,14 @@
      },
      " wird geklont"
    ],
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "65857656d421c8ff": "The project's .envrc changed",
-+  "80aa58514a4bd59c": "direnv environment found",
-+  "d8fe74d33ae824db": "This .envrc is too large to review here. Run direnv allow in the project.",
-+  "b148ed91fcbf3e82": "Agents keep their environment until you approve the change.",
-+  "e0519c8f864dd45a": "Load its .envrc for agents and worktree setup on this machine?",
-+  "da833a7dc443d072": "Turn off",
-+  "5c64c318fd879825": "Approve change",
-   "d201af23193100b9": "Gib einen Arbeitsbereichspfad ein",
-   "042c9c88de8cd95c": "Plan im Arbeitsbereich gespeichert",
-   "979cece449deec58": "Plan konnte nicht gespeichert werden",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "c0d308d2cc4e2a6d": "The project's .envrc changed",
++  "f0c8071f54e66695": "direnv environment found",
++  "ccd0d586598af4de": "This .envrc is too large to review here. Run direnv allow in the project.",
++  "8f27709afd182485": "Agents keep their environment until you approve the change.",
++  "01b2fc8dbf959dc2": "Load its .envrc for agents and worktree setup on this machine?",
++  "5d917bcfaf26303c": "Turn off",
++  "0b5d59cd9c5a4d1c": "Approve change",
+   "640735abeed14519": "Plan kopieren",
+   "5775e5e751d0b204": "Gib einen Pfad relativ zum Arbeitsbereich des Threads ein. Eine bereits vorhandene Datei unter diesem Pfad wird ersetzt.",
+   "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
-index 5a8214f3c5..6e3bd78d4e 100644
+index 5e025d4c76..a84f82a5c3 100644
 --- a/apps/mobile/src/i18n/translations/en.json
 +++ b/apps/mobile/src/i18n/translations/en.json
-@@ -3778,6 +3778,11 @@
-   "88553740587a9beb": "Start from remote",
-   "ae0b91ed52736998": "Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.",
-   "1c97d5a78ca1fdb6": "Worktree submodules",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "3da4debace63b2e5": "Server and provider updates",
-   "e48e93f44d89ea86": "Updates",
-   "5a3a2f227353f1d9": "Check provider updates",
-@@ -4521,6 +4526,14 @@
+@@ -11775,6 +11775,10 @@
+   ],
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Use the filter above to select a connected environment.",
++  "7c8d82793c9916ec": "direnv environment",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "28254fe56cdb686f": "Trust .envrc changes",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5debd2174f396089": "Selected project checkouts use different values",
+   "2e07ac73a545eb58": "Selected environments use different values",
+   "3c65f5fcf5915911": "Mixed",
+@@ -12287,6 +12291,14 @@
        "v": "v"
      }
    ],
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "65857656d421c8ff": "The project's .envrc changed",
-+  "80aa58514a4bd59c": "direnv environment found",
-+  "d8fe74d33ae824db": "This .envrc is too large to review here. Run direnv allow in the project.",
-+  "b148ed91fcbf3e82": "Agents keep their environment until you approve the change.",
-+  "e0519c8f864dd45a": "Load its .envrc for agents and worktree setup on this machine?",
-+  "da833a7dc443d072": "Turn off",
-+  "5c64c318fd879825": "Approve change",
-   "d201af23193100b9": "Enter a workspace path",
-   "042c9c88de8cd95c": "Plan saved to workspace",
-   "979cece449deec58": "Could not save plan",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "c0d308d2cc4e2a6d": "The project's .envrc changed",
++  "f0c8071f54e66695": "direnv environment found",
++  "ccd0d586598af4de": "This .envrc is too large to review here. Run direnv allow in the project.",
++  "8f27709afd182485": "Agents keep their environment until you approve the change.",
++  "01b2fc8dbf959dc2": "Load its .envrc for agents and worktree setup on this machine?",
++  "5d917bcfaf26303c": "Turn off",
++  "0b5d59cd9c5a4d1c": "Approve change",
+   "640735abeed14519": "Copy plan",
+   "5775e5e751d0b204": "Enter a path relative to the thread's workspace. A file already at that path is replaced.",
+   "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
-index a1ab244d8b..333f725d2d 100644
+index 9f6334647a..56718aa752 100644
 --- a/apps/mobile/src/i18n/translations/es.json
 +++ b/apps/mobile/src/i18n/translations/es.json
-@@ -3771,6 +3771,11 @@
-   "88553740587a9beb": "Iniciar desde el remoto",
-   "ae0b91ed52736998": "Usa el último commit de la rama remota a la que sigue la rama base, aunque su nombre sea distinto. Si no, usa la rama con el mismo nombre en origin. Usa tu rama local si falta esa rama remota.",
-   "1c97d5a78ca1fdb6": "Submódulos de worktrees",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "3da4debace63b2e5": "Actualizaciones del servidor y los proveedores",
-   "e48e93f44d89ea86": "Actualizaciones",
-   "5a3a2f227353f1d9": "Buscar actualizaciones de proveedores",
-@@ -4512,6 +4517,14 @@
+@@ -11970,6 +11970,10 @@
+   ],
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Usa el filtro de arriba para seleccionar un entorno conectado.",
++  "7c8d82793c9916ec": "direnv environment",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "28254fe56cdb686f": "Trust .envrc changes",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5debd2174f396089": "Los checkouts de proyecto seleccionados usan valores distintos",
+   "2e07ac73a545eb58": "Los entornos seleccionados usan valores distintos",
+   "3c65f5fcf5915911": "Mixto",
+@@ -12488,6 +12492,14 @@
        "v": "v"
      }
    ],
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "65857656d421c8ff": "The project's .envrc changed",
-+  "80aa58514a4bd59c": "direnv environment found",
-+  "d8fe74d33ae824db": "This .envrc is too large to review here. Run direnv allow in the project.",
-+  "b148ed91fcbf3e82": "Agents keep their environment until you approve the change.",
-+  "e0519c8f864dd45a": "Load its .envrc for agents and worktree setup on this machine?",
-+  "da833a7dc443d072": "Turn off",
-+  "5c64c318fd879825": "Approve change",
-   "d201af23193100b9": "Introduce una ruta del espacio de trabajo",
-   "042c9c88de8cd95c": "Plan guardado en el espacio de trabajo",
-   "979cece449deec58": "No se pudo guardar el plan",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "c0d308d2cc4e2a6d": "The project's .envrc changed",
++  "f0c8071f54e66695": "direnv environment found",
++  "ccd0d586598af4de": "This .envrc is too large to review here. Run direnv allow in the project.",
++  "8f27709afd182485": "Agents keep their environment until you approve the change.",
++  "01b2fc8dbf959dc2": "Load its .envrc for agents and worktree setup on this machine?",
++  "5d917bcfaf26303c": "Turn off",
++  "0b5d59cd9c5a4d1c": "Approve change",
+   "640735abeed14519": "Copiar plan",
+   "5775e5e751d0b204": "Introduce una ruta relativa al espacio de trabajo del hilo. Si ya hay un archivo en esa ruta, se reemplaza.",
+   "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
-index f755aca81d..943457b800 100644
+index b926d86304..c3a067e4b2 100644
 --- a/apps/mobile/src/i18n/translations/fr.json
 +++ b/apps/mobile/src/i18n/translations/fr.json
-@@ -3771,6 +3771,11 @@
-   "88553740587a9beb": "Partir du remote",
-   "ae0b91ed52736998": "Utilise le dernier commit de la branche distante suivie par la branche de base, même si son nom diffère. Sinon, utilise la branche du même nom sur origin. Utilise votre branche locale si cette branche distante n’existe pas.",
-   "1c97d5a78ca1fdb6": "Sous-modules des worktrees",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "3da4debace63b2e5": "Mises à jour du serveur et des fournisseurs",
-   "e48e93f44d89ea86": "Mises à jour",
-   "5a3a2f227353f1d9": "Vérifier les mises à jour des fournisseurs",
-@@ -4513,6 +4518,14 @@
+@@ -12020,6 +12020,10 @@
+   ],
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Utilisez le filtre ci-dessus pour sélectionner un environnement connecté.",
++  "7c8d82793c9916ec": "direnv environment",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "28254fe56cdb686f": "Trust .envrc changes",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5debd2174f396089": "Les checkouts de projet sélectionnés utilisent des valeurs différentes",
+   "2e07ac73a545eb58": "Les environnements sélectionnés utilisent des valeurs différentes",
+   "3c65f5fcf5915911": "Mixte",
+@@ -12535,6 +12539,14 @@
        "v": "v"
      }
    ],
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "65857656d421c8ff": "The project's .envrc changed",
-+  "80aa58514a4bd59c": "direnv environment found",
-+  "d8fe74d33ae824db": "This .envrc is too large to review here. Run direnv allow in the project.",
-+  "b148ed91fcbf3e82": "Agents keep their environment until you approve the change.",
-+  "e0519c8f864dd45a": "Load its .envrc for agents and worktree setup on this machine?",
-+  "da833a7dc443d072": "Turn off",
-+  "5c64c318fd879825": "Approve change",
-   "d201af23193100b9": "Saisissez un chemin d’espace de travail",
-   "042c9c88de8cd95c": "Plan enregistré dans l’espace de travail",
-   "979cece449deec58": "Impossible d’enregistrer le plan",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "c0d308d2cc4e2a6d": "The project's .envrc changed",
++  "f0c8071f54e66695": "direnv environment found",
++  "ccd0d586598af4de": "This .envrc is too large to review here. Run direnv allow in the project.",
++  "8f27709afd182485": "Agents keep their environment until you approve the change.",
++  "01b2fc8dbf959dc2": "Load its .envrc for agents and worktree setup on this machine?",
++  "5d917bcfaf26303c": "Turn off",
++  "0b5d59cd9c5a4d1c": "Approve change",
+   "640735abeed14519": "Copier le plan",
+   "5775e5e751d0b204": "Saisissez un chemin relatif à l’espace de travail du fil. Un fichier existant à ce chemin sera remplacé.",
+   "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
-index 7f3f28f174..3b58c6d87d 100644
+index f55790dd86..fc436036d0 100644
 --- a/apps/mobile/src/i18n/translations/ja.json
 +++ b/apps/mobile/src/i18n/translations/ja.json
-@@ -3767,6 +3767,11 @@
-   "88553740587a9beb": "リモートから開始",
-   "ae0b91ed52736998": "ベースブランチが追跡しているリモートブランチの最新コミットを使用します (名前が異なる場合も含む)。それ以外の場合は origin 上の同名ブランチを使用します。そのリモートブランチがない場合はローカルブランチを使用します。",
-   "1c97d5a78ca1fdb6": "ワークツリーのサブモジュール",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "3da4debace63b2e5": "サーバーとプロバイダーの更新",
-   "e48e93f44d89ea86": "更新",
-   "5a3a2f227353f1d9": "プロバイダーの更新を確認",
-@@ -4492,6 +4497,14 @@
+@@ -11326,6 +11326,10 @@
+   ],
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "上のフィルターで接続済みの環境を選択してください。",
++  "7c8d82793c9916ec": "direnv environment",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "28254fe56cdb686f": "Trust .envrc changes",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5debd2174f396089": "選択したプロジェクトのチェックアウトで値が異なります",
+   "2e07ac73a545eb58": "選択した環境で値が異なります",
+   "3c65f5fcf5915911": "混在",
+@@ -11823,6 +11827,14 @@
      },
      " をクローン中"
    ],
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "65857656d421c8ff": "The project's .envrc changed",
-+  "80aa58514a4bd59c": "direnv environment found",
-+  "d8fe74d33ae824db": "This .envrc is too large to review here. Run direnv allow in the project.",
-+  "b148ed91fcbf3e82": "Agents keep their environment until you approve the change.",
-+  "e0519c8f864dd45a": "Load its .envrc for agents and worktree setup on this machine?",
-+  "da833a7dc443d072": "Turn off",
-+  "5c64c318fd879825": "Approve change",
-   "d201af23193100b9": "ワークスペースのパスを入力してください",
-   "042c9c88de8cd95c": "プランをワークスペースに保存しました",
-   "979cece449deec58": "プランを保存できませんでした",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "c0d308d2cc4e2a6d": "The project's .envrc changed",
++  "f0c8071f54e66695": "direnv environment found",
++  "ccd0d586598af4de": "This .envrc is too large to review here. Run direnv allow in the project.",
++  "8f27709afd182485": "Agents keep their environment until you approve the change.",
++  "01b2fc8dbf959dc2": "Load its .envrc for agents and worktree setup on this machine?",
++  "5d917bcfaf26303c": "Turn off",
++  "0b5d59cd9c5a4d1c": "Approve change",
+   "640735abeed14519": "プランをコピー",
+   "5775e5e751d0b204": "スレッドのワークスペースからの相対パスを入力してください。そのパスに既存のファイルがある場合は置き換えられます。",
+   "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
-index 19f2f998ac..f2a5abb08f 100644
+index 148f5351d4..51ef68da34 100644
 --- a/apps/mobile/src/i18n/translations/ko.json
 +++ b/apps/mobile/src/i18n/translations/ko.json
-@@ -3771,6 +3771,11 @@
-   "88553740587a9beb": "원격에서 시작",
-   "ae0b91ed52736998": "기준 브랜치가 추적하는 원격 브랜치의 최신 커밋을 사용하며, 이름이 달라도 마찬가지입니다. 그렇지 않으면 origin의 같은 이름 브랜치를 사용합니다. 해당 원격 브랜치가 없으면 로컬 브랜치를 사용합니다.",
-   "1c97d5a78ca1fdb6": "워크트리 하위 모듈",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "3da4debace63b2e5": "서버 및 제공자 업데이트",
-   "e48e93f44d89ea86": "업데이트",
-   "5a3a2f227353f1d9": "제공자 업데이트 확인",
-@@ -4497,6 +4502,14 @@
+@@ -11233,6 +11233,10 @@
+   ],
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "위 필터를 사용해 연결된 환경을 선택하세요.",
++  "7c8d82793c9916ec": "direnv environment",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "28254fe56cdb686f": "Trust .envrc changes",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5debd2174f396089": "선택한 프로젝트 체크아웃의 값이 서로 다릅니다",
+   "2e07ac73a545eb58": "선택한 환경의 값이 서로 다릅니다",
+   "3c65f5fcf5915911": "혼합",
+@@ -11727,6 +11731,14 @@
      },
      " 복제 중"
    ],
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "65857656d421c8ff": "The project's .envrc changed",
-+  "80aa58514a4bd59c": "direnv environment found",
-+  "d8fe74d33ae824db": "This .envrc is too large to review here. Run direnv allow in the project.",
-+  "b148ed91fcbf3e82": "Agents keep their environment until you approve the change.",
-+  "e0519c8f864dd45a": "Load its .envrc for agents and worktree setup on this machine?",
-+  "da833a7dc443d072": "Turn off",
-+  "5c64c318fd879825": "Approve change",
-   "d201af23193100b9": "작업 영역 경로를 입력하세요",
-   "042c9c88de8cd95c": "계획을 작업 영역에 저장함",
-   "979cece449deec58": "계획을 저장할 수 없습니다",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "c0d308d2cc4e2a6d": "The project's .envrc changed",
++  "f0c8071f54e66695": "direnv environment found",
++  "ccd0d586598af4de": "This .envrc is too large to review here. Run direnv allow in the project.",
++  "8f27709afd182485": "Agents keep their environment until you approve the change.",
++  "01b2fc8dbf959dc2": "Load its .envrc for agents and worktree setup on this machine?",
++  "5d917bcfaf26303c": "Turn off",
++  "0b5d59cd9c5a4d1c": "Approve change",
+   "640735abeed14519": "계획 복사",
+   "5775e5e751d0b204": "스레드 작업 영역 기준의 상대 경로를 입력하세요. 해당 경로에 이미 파일이 있으면 바뀝니다.",
+   "a4c719dc1000e7a4": [
+diff --git a/apps/mobile/src/i18n/translations/pl.json b/apps/mobile/src/i18n/translations/pl.json
+index 16745c152c..384cf85eb7 100644
+--- a/apps/mobile/src/i18n/translations/pl.json
++++ b/apps/mobile/src/i18n/translations/pl.json
+@@ -12958,6 +12958,10 @@
+   ],
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Użyj filtru powyżej, aby wybrać połączone środowisko.",
++  "7c8d82793c9916ec": "direnv environment",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "28254fe56cdb686f": "Trust .envrc changes",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5debd2174f396089": "Wybrane checkouty projektu używają różnych wartości",
+   "2e07ac73a545eb58": "Wybrane środowiska używają różnych wartości",
+   "3c65f5fcf5915911": "Mieszane",
+@@ -13476,6 +13480,14 @@
+       "v": "v"
+     }
+   ],
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "c0d308d2cc4e2a6d": "The project's .envrc changed",
++  "f0c8071f54e66695": "direnv environment found",
++  "ccd0d586598af4de": "This .envrc is too large to review here. Run direnv allow in the project.",
++  "8f27709afd182485": "Agents keep their environment until you approve the change.",
++  "01b2fc8dbf959dc2": "Load its .envrc for agents and worktree setup on this machine?",
++  "5d917bcfaf26303c": "Turn off",
++  "0b5d59cd9c5a4d1c": "Approve change",
+   "640735abeed14519": "Kopiuj plan",
+   "5775e5e751d0b204": "Podaj ścieżkę względną względem obszaru roboczego wątku. Plik istniejący pod tą ścieżką zostanie zastąpiony.",
+   "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
-index d7d617e83f..680797cf2a 100644
+index bedc410980..f470408cce 100644
 --- a/apps/mobile/src/i18n/translations/pt-BR.json
 +++ b/apps/mobile/src/i18n/translations/pt-BR.json
-@@ -3771,6 +3771,11 @@
-   "88553740587a9beb": "Iniciar a partir do remoto",
-   "ae0b91ed52736998": "Usa o commit mais recente do branch remoto rastreado pelo branch base, mesmo que o nome seja diferente. Caso contrário, usa o branch de mesmo nome no origin. Usa seu branch local se esse branch remoto não existir.",
-   "1c97d5a78ca1fdb6": "Submódulos do worktree",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "3da4debace63b2e5": "Atualizações do servidor e dos provedores",
-   "e48e93f44d89ea86": "Atualizações",
-   "5a3a2f227353f1d9": "Verificar atualizações dos provedores",
-@@ -4513,6 +4518,14 @@
+@@ -11949,6 +11949,10 @@
+   ],
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Use o filtro acima para selecionar um ambiente conectado.",
++  "7c8d82793c9916ec": "direnv environment",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "28254fe56cdb686f": "Trust .envrc changes",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5debd2174f396089": "Os checkouts de projeto selecionados usam valores diferentes",
+   "2e07ac73a545eb58": "Os ambientes selecionados usam valores diferentes",
+   "3c65f5fcf5915911": "Misto",
+@@ -12468,6 +12472,14 @@
        "v": "v"
      }
    ],
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "65857656d421c8ff": "The project's .envrc changed",
-+  "80aa58514a4bd59c": "direnv environment found",
-+  "d8fe74d33ae824db": "This .envrc is too large to review here. Run direnv allow in the project.",
-+  "b148ed91fcbf3e82": "Agents keep their environment until you approve the change.",
-+  "e0519c8f864dd45a": "Load its .envrc for agents and worktree setup on this machine?",
-+  "da833a7dc443d072": "Turn off",
-+  "5c64c318fd879825": "Approve change",
-   "d201af23193100b9": "Informe um caminho do workspace",
-   "042c9c88de8cd95c": "Plano salvo no workspace",
-   "979cece449deec58": "Não foi possível salvar o plano",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "c0d308d2cc4e2a6d": "The project's .envrc changed",
++  "f0c8071f54e66695": "direnv environment found",
++  "ccd0d586598af4de": "This .envrc is too large to review here. Run direnv allow in the project.",
++  "8f27709afd182485": "Agents keep their environment until you approve the change.",
++  "01b2fc8dbf959dc2": "Load its .envrc for agents and worktree setup on this machine?",
++  "5d917bcfaf26303c": "Turn off",
++  "0b5d59cd9c5a4d1c": "Approve change",
+   "640735abeed14519": "Copiar plano",
+   "5775e5e751d0b204": "Informe um caminho relativo ao workspace da thread. Um arquivo que já esteja nesse caminho será substituído.",
+   "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
-index 81eb96a37d..b35e63ca42 100644
+index 4d289f8eea..d7f4429120 100644
 --- a/apps/mobile/src/i18n/translations/ru.json
 +++ b/apps/mobile/src/i18n/translations/ru.json
-@@ -3825,6 +3825,11 @@
-   "88553740587a9beb": "Начинать с удалённой ветки",
-   "ae0b91ed52736998": "Использует последний коммит удалённой ветки, которую отслеживает базовая ветка, даже если её имя отличается. Иначе использует одноимённую ветку на origin. Если удалённой ветки нет, используется локальная.",
-   "1c97d5a78ca1fdb6": "Подмодули рабочих деревьев",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "3da4debace63b2e5": "Обновления сервера и провайдеров",
-   "e48e93f44d89ea86": "Обновления",
-   "5a3a2f227353f1d9": "Проверять обновления провайдеров",
-@@ -4591,6 +4596,14 @@
+@@ -12730,6 +12730,10 @@
+   ],
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Выберите подключённое окружение в фильтре выше.",
++  "7c8d82793c9916ec": "direnv environment",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "28254fe56cdb686f": "Trust .envrc changes",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5debd2174f396089": "В выбранных копиях проекта разные значения",
+   "2e07ac73a545eb58": "В выбранных окружениях разные значения",
+   "3c65f5fcf5915911": "Разные",
+@@ -13271,6 +13275,14 @@
        "v": "v"
      }
    ],
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "65857656d421c8ff": "The project's .envrc changed",
-+  "80aa58514a4bd59c": "direnv environment found",
-+  "d8fe74d33ae824db": "This .envrc is too large to review here. Run direnv allow in the project.",
-+  "b148ed91fcbf3e82": "Agents keep their environment until you approve the change.",
-+  "e0519c8f864dd45a": "Load its .envrc for agents and worktree setup on this machine?",
-+  "da833a7dc443d072": "Turn off",
-+  "5c64c318fd879825": "Approve change",
-   "d201af23193100b9": "Введите путь в рабочей области",
-   "042c9c88de8cd95c": "План сохранён в рабочую область",
-   "979cece449deec58": "Не удалось сохранить план",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "c0d308d2cc4e2a6d": "The project's .envrc changed",
++  "f0c8071f54e66695": "direnv environment found",
++  "ccd0d586598af4de": "This .envrc is too large to review here. Run direnv allow in the project.",
++  "8f27709afd182485": "Agents keep their environment until you approve the change.",
++  "01b2fc8dbf959dc2": "Load its .envrc for agents and worktree setup on this machine?",
++  "5d917bcfaf26303c": "Turn off",
++  "0b5d59cd9c5a4d1c": "Approve change",
+   "640735abeed14519": "Копировать план",
+   "5775e5e751d0b204": "Введите путь относительно рабочей области треда. Существующий файл по этому пути будет заменён.",
+   "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
-index 50dc42f00b..79e9821ae2 100644
+index 8c2949878e..6d9979dd7a 100644
 --- a/apps/mobile/src/i18n/translations/sv.json
 +++ b/apps/mobile/src/i18n/translations/sv.json
-@@ -3777,6 +3777,11 @@
-   "88553740587a9beb": "Starta från fjärrgrenen",
-   "ae0b91ed52736998": "Använder den senaste commiten i basgrenens spårade fjärrgren, även om namnet skiljer sig. Annars används grenen med samma namn på origin. Använder din lokala gren om fjärrgrenen saknas.",
-   "1c97d5a78ca1fdb6": "Worktree-submoduler",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "3da4debace63b2e5": "Server- och leverantörsuppdateringar",
-   "e48e93f44d89ea86": "Uppdateringar",
-   "5a3a2f227353f1d9": "Sök efter leverantörsuppdateringar",
-@@ -4519,6 +4524,14 @@
+@@ -11870,6 +11870,10 @@
+   ],
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "Använd filtret ovan för att välja en ansluten miljö.",
++  "7c8d82793c9916ec": "direnv environment",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "28254fe56cdb686f": "Trust .envrc changes",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5debd2174f396089": "Valda projektutcheckningar använder olika värden",
+   "2e07ac73a545eb58": "Valda miljöer använder olika värden",
+   "3c65f5fcf5915911": "Blandat",
+@@ -12385,6 +12389,14 @@
        "v": "v"
      }
    ],
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "65857656d421c8ff": "The project's .envrc changed",
-+  "80aa58514a4bd59c": "direnv environment found",
-+  "d8fe74d33ae824db": "This .envrc is too large to review here. Run direnv allow in the project.",
-+  "b148ed91fcbf3e82": "Agents keep their environment until you approve the change.",
-+  "e0519c8f864dd45a": "Load its .envrc for agents and worktree setup on this machine?",
-+  "da833a7dc443d072": "Turn off",
-+  "5c64c318fd879825": "Approve change",
-   "d201af23193100b9": "Ange en sökväg i arbetsytan",
-   "042c9c88de8cd95c": "Planen sparades i arbetsytan",
-   "979cece449deec58": "Kunde inte spara planen",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "c0d308d2cc4e2a6d": "The project's .envrc changed",
++  "f0c8071f54e66695": "direnv environment found",
++  "ccd0d586598af4de": "This .envrc is too large to review here. Run direnv allow in the project.",
++  "8f27709afd182485": "Agents keep their environment until you approve the change.",
++  "01b2fc8dbf959dc2": "Load its .envrc for agents and worktree setup on this machine?",
++  "5d917bcfaf26303c": "Turn off",
++  "0b5d59cd9c5a4d1c": "Approve change",
+   "640735abeed14519": "Kopiera plan",
+   "5775e5e751d0b204": "Ange en sökväg relativt trådens arbetsyta. En fil som redan finns på den sökvägen ersätts.",
+   "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
-index 09d675eda5..f8484820c6 100644
+index 12acc4e509..8ae54fe0fc 100644
 --- a/apps/mobile/src/i18n/translations/zh.json
 +++ b/apps/mobile/src/i18n/translations/zh.json
-@@ -3773,6 +3773,11 @@
-   "88553740587a9beb": "从远程分支开始",
-   "ae0b91ed52736998": "使用基准分支所跟踪的远程分支的最新提交，即使名称不同。未跟踪远程分支时，使用 origin 上的同名分支。远程分支不存在时，使用本地分支。",
-   "1c97d5a78ca1fdb6": "工作树子模块",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-   "3da4debace63b2e5": "服务器和提供方更新",
-   "e48e93f44d89ea86": "更新",
-   "5a3a2f227353f1d9": "检查提供方更新",
-@@ -4501,6 +4506,14 @@
+@@ -10949,6 +10949,10 @@
+   ],
+   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
+   "3df28e6504fad0c4": "使用上方的筛选选择一个已连接的环境。",
++  "7c8d82793c9916ec": "direnv environment",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "28254fe56cdb686f": "Trust .envrc changes",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
+   "5debd2174f396089": "所选项目工作副本使用的值不同",
+   "2e07ac73a545eb58": "所选环境使用的值不同",
+   "3c65f5fcf5915911": "各不相同",
+@@ -11440,6 +11444,14 @@
        "v": "v"
      }
    ],
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "65857656d421c8ff": "The project's .envrc changed",
-+  "80aa58514a4bd59c": "direnv environment found",
-+  "d8fe74d33ae824db": "This .envrc is too large to review here. Run direnv allow in the project.",
-+  "b148ed91fcbf3e82": "Agents keep their environment until you approve the change.",
-+  "e0519c8f864dd45a": "Load its .envrc for agents and worktree setup on this machine?",
-+  "da833a7dc443d072": "Turn off",
-+  "5c64c318fd879825": "Approve change",
-   "d201af23193100b9": "请输入工作区路径",
-   "042c9c88de8cd95c": "计划已保存到工作区",
-   "979cece449deec58": "无法保存计划",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "c0d308d2cc4e2a6d": "The project's .envrc changed",
++  "f0c8071f54e66695": "direnv environment found",
++  "ccd0d586598af4de": "This .envrc is too large to review here. Run direnv allow in the project.",
++  "8f27709afd182485": "Agents keep their environment until you approve the change.",
++  "01b2fc8dbf959dc2": "Load its .envrc for agents and worktree setup on this machine?",
++  "5d917bcfaf26303c": "Turn off",
++  "0b5d59cd9c5a4d1c": "Approve change",
+   "640735abeed14519": "复制计划",
+   "5775e5e751d0b204": "输入相对于会话工作区的路径。该路径下已有的文件将被替换。",
+   "a4c719dc1000e7a4": [
 -- 
 2.56.0
 

@@ -1,20 +1,21 @@
-From 923c819d106253935adb7b35fb4fba0cd5b556ee Mon Sep 17 00:00:00 2001
-From: Otavio Salvador <otavio@ossystems.com.br>
-Date: Fri, 30 Oct 2026 07:59:53 -0300
+From 442a740bb2e6c5d725ecc06308aebf100c802bc1 Mon Sep 17 00:00:00 2001
+From: Otavio Salvador <otavio@ossystems.tech>
+Date: Sun, 6 Dec 2026 09:01:06 -0300
 Subject: [PATCH 03/15] fix(server): setup script terminals can unset variables
 
 A direnv environment can remove variables, such as a toolchain path an .envrc replaces, so a
-terminal launch needs a way to drop inherited keys, and a change to them counts as a new launch.
+terminal launch needs a way to drop inherited keys. TerminalManager already removes the keys a
+provider instance unsets; `open` now also accepts them from server callers.
 ---
- apps/server/src/terminal/Manager.test.ts |  5 +++++
- apps/server/src/terminal/Manager.ts      | 25 +++++++++++++++++++-----
- 2 files changed, 25 insertions(+), 5 deletions(-)
+ apps/server/src/terminal/Manager.test.ts | 5 +++++
+ apps/server/src/terminal/Manager.ts      | 7 ++++++-
+ 2 files changed, 11 insertions(+), 1 deletion(-)
 
 diff --git a/apps/server/src/terminal/Manager.test.ts b/apps/server/src/terminal/Manager.test.ts
-index 0e8fa1518b..c95fd6b1a4 100644
+index a2e0d6d901..9bb20afdfd 100644
 --- a/apps/server/src/terminal/Manager.test.ts
 +++ b/apps/server/src/terminal/Manager.test.ts
-@@ -3020,6 +3020,10 @@ it.layer(
+@@ -2044,6 +2044,10 @@ it.layer(
            env: { TMUX_PANE: "%9", T3CODE_THREAD_ID: "client-thread" },
          }),
        );
@@ -25,7 +26,7 @@ index 0e8fa1518b..c95fd6b1a4 100644
        const spawnInput = ptyAdapter.spawnInputs[0];
        expect(spawnInput).toBeDefined();
        if (!spawnInput) return;
-@@ -3035,6 +3039,7 @@ it.layer(
+@@ -2059,6 +2063,7 @@ it.layer(
        expect(spawnInput.env.ZELLIJ_SESSION_NAME).toBeUndefined();
        expect(spawnInput.env.ZELLIJ_CONFIG_DIR).toBe("/home/user/.config/zellij");
        expect(ptyAdapter.spawnInputs[1]?.env.TMUX_PANE).toBe("%9");
@@ -34,10 +35,10 @@ index 0e8fa1518b..c95fd6b1a4 100644
    );
  
 diff --git a/apps/server/src/terminal/Manager.ts b/apps/server/src/terminal/Manager.ts
-index 744a288e83..0b8b277221 100644
+index c0337ee772..e5ed8b4f7d 100644
 --- a/apps/server/src/terminal/Manager.ts
 +++ b/apps/server/src/terminal/Manager.ts
-@@ -187,11 +187,16 @@ export class TerminalCwdRecovery extends Context.Reference<
+@@ -190,12 +190,17 @@ export class TerminalCwdRecovery extends Context.Reference<
    (error: TerminalCwdNotFoundError) => Effect.Effect<void, TerminalCwdNotFoundError>
  >("t3/terminal/TerminalCwdRecovery", { defaultValue: () => (error) => Effect.fail(error) }) {}
  
@@ -49,107 +50,13 @@ index 744a288e83..0b8b277221 100644
  export class TerminalManager extends Context.Service<
    TerminalManager,
    {
+     /** `closeOnInterrupt` closes what a cancelled open started before another open can reuse it. */
      readonly open: (
 -      input: TerminalOpenInput,
 +      input: TerminalManagerOpenInput,
+       options?: { readonly closeOnInterrupt?: boolean },
      ) => Effect.Effect<TerminalSessionSnapshot, TerminalError>;
  
-     readonly getShell: (input: TerminalObserveInput) => Effect.Effect<string, TerminalError>;
-@@ -340,6 +345,7 @@ interface TerminalSessionState {
-   runtimeEnv: Record<string, string> | null;
-   stopOnSettle: boolean;
-   startupError: string | null;
-+  runtimeUnsetEnv: ReadonlyArray<string>;
- }
- 
- interface TerminalGrid {
-@@ -1732,6 +1738,7 @@ function shouldExcludeTerminalEnvKey(key: string): boolean {
- function createTerminalSpawnEnv(
-   baseEnv: NodeJS.ProcessEnv,
-   runtimeEnv: Record<string, string> | null | undefined,
-+  unsetEnv: ReadonlyArray<string>,
-   platform: NodeJS.Platform,
-   home: string,
-   threadId: string,
-@@ -1763,6 +1770,7 @@ function createTerminalSpawnEnv(
-       );
-     }
-   }
-+  for (const key of unsetEnv) delete spawnEnv[key];
-   spawnEnv[PortScanner.AGENT_THREAD_ENV] = threadId;
-   if (!spawnEnv.COLORTERM && runtimeEnv?.COLORTERM === undefined) {
-     spawnEnv.COLORTERM = "truecolor";
-@@ -1925,7 +1933,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
-   const shellResolver = options.shellResolver ?? (() => defaultShellResolver(platform, baseEnv));
-   const processRunner = yield* ProcessRunner.ProcessRunner;
-   const resolveLaunchInputEnvironment = Effect.fn("terminal.resolveLaunchInputEnvironment")(
--    function* <Input extends TerminalOpenInput | TerminalAttachInput>(
-+    function* <Input extends TerminalManagerOpenInput | TerminalAttachInput>(
-       input: Input,
-     ): Effect.fn.Return<
-       Input,
-@@ -3034,6 +3042,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
-             const terminalEnv = createTerminalSpawnEnv(
-               baseEnv,
-               session.runtimeEnv,
-+              session.runtimeUnsetEnv,
-               platform,
-               yield* HostProcess.HomeDirectory,
-               session.threadId,
-@@ -3437,7 +3446,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
-   );
- 
-   const openWithWorkspaceLease = Effect.fn("terminal.openLocked")(function* (
--    requestedInput: TerminalOpenInput,
-+    requestedInput: TerminalManagerOpenInput,
-   ) {
-     const terminalId = requestedInput.terminalId;
-     yield* assertValidCwd(requestedInput.cwd);
-@@ -3487,6 +3496,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
-         runtimeEnv: normalizedRuntimeEnv(input.env),
-         stopOnSettle: input.stopOnSettle ?? false,
-         startupError: null,
-+        runtimeUnsetEnv: input.unsetEnv ?? [],
-       };
- 
-       const createdSession = session;
-@@ -3521,7 +3531,10 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
-     const currentRuntimeEnv = liveSession.runtimeEnv;
-     const targetCols = input.cols ?? liveSession.cols;
-     const targetRows = input.rows ?? liveSession.rows;
--    const runtimeEnvChanged = !Equal.equals(currentRuntimeEnv, nextRuntimeEnv);
-+    const nextUnsetEnv = input.unsetEnv ?? [];
-+    const runtimeEnvChanged =
-+      !Equal.equals(currentRuntimeEnv, nextRuntimeEnv) ||
-+      liveSession.runtimeUnsetEnv.join("\0") !== nextUnsetEnv.join("\0");
-     const nextWorktreePath =
-       input.worktreePath !== undefined ? (input.worktreePath ?? null) : liveSession.worktreePath;
-     const launchContextChanged =
-@@ -3534,6 +3547,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
-       liveSession.cwd = input.cwd;
-       liveSession.worktreePath = nextWorktreePath;
-       liveSession.runtimeEnv = nextRuntimeEnv;
-+      liveSession.runtimeUnsetEnv = nextUnsetEnv;
-       liveSession.history.clear();
-       liveSession.pendingHistoryControlSequence = "";
-       liveSession.pendingProcessEvents = [];
-@@ -3542,6 +3556,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
-       yield* persistHistory(liveSession.threadId, liveSession.terminalId, liveSession.history);
-     } else if (liveSession.status === "exited" || liveSession.status === "error") {
-       liveSession.runtimeEnv = nextRuntimeEnv;
-+      liveSession.runtimeUnsetEnv = nextUnsetEnv;
-       liveSession.worktreePath = nextWorktreePath;
-       liveSession.history.clear();
-       liveSession.pendingHistoryControlSequence = "";
-@@ -3572,7 +3587,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
-     return liveSession;
-   });
- 
--  const openLocked = (input: TerminalOpenInput, supportsSnapshotSequenceState?: boolean) =>
-+  const openLocked = (input: TerminalManagerOpenInput, supportsSnapshotSequenceState?: boolean) =>
-     withWorkspaceLease(
-       path.resolve(input.worktreePath ?? input.cwd),
-       openWithWorkspaceLease(input).pipe(
 -- 
 2.56.0
 

@@ -1,6 +1,6 @@
-From b66d7d182685fd72c48d859d6dd1300a688aeaf2 Mon Sep 17 00:00:00 2001
-From: Otavio Salvador <otavio@ossystems.com.br>
-Date: Fri, 30 Oct 2026 08:00:08 -0300
+From bcaf19be3e85b75f179bd3b81624b4700803f382 Mon Sep 17 00:00:00 2001
+From: Otavio Salvador <otavio@ossystems.tech>
+Date: Sun, 6 Dec 2026 09:06:11 -0300
 Subject: [PATCH 08/15] feat(web): ask to approve a project's .envrc and show
  whether direnv is on
 
@@ -9,32 +9,35 @@ put off. The thread details panel shows On, Off or Needs approval when the proje
 Settings > Worktrees holds the project's direnv and trust-changes settings.
 ---
  apps/web/src/components/ChatView.tsx          |   9 ++
- .../components/chat/ThreadDetailsPanel.tsx    |  11 +-
+ .../components/chat/ThreadDetailsPanel.tsx    |   8 ++
  .../components/chat/ThreadDirenvControl.tsx   |  68 +++++++++
- .../chat/useProjectEnvironmentBanner.tsx      | 135 ++++++++++++++++++
- .../settings/ProjectEnvironmentSettings.tsx   |  75 ++++++++++
+ .../chat/threadDetailsItems.test.ts           |   1 +
+ .../src/components/chat/threadDetailsItems.ts |   1 +
+ .../chat/useProjectEnvironmentBanner.tsx      | 131 ++++++++++++++++++
+ .../settings/ProjectEnvironmentSettings.tsx   |  71 ++++++++++
  .../components/settings/WorktreesSettings.tsx |   2 +
  .../src/components/settings/settingsSearch.ts |  23 +--
- apps/web/src/i18n/translations/de.json        |  22 ++-
- apps/web/src/i18n/translations/en.json        |  22 ++-
- apps/web/src/i18n/translations/es.json        |  22 ++-
- apps/web/src/i18n/translations/fr.json        |  22 ++-
- apps/web/src/i18n/translations/ja.json        |  22 ++-
- apps/web/src/i18n/translations/ko.json        |  22 ++-
- apps/web/src/i18n/translations/pt-BR.json     |  22 ++-
- apps/web/src/i18n/translations/ru.json        |  22 ++-
- apps/web/src/i18n/translations/sv.json        |  22 ++-
- apps/web/src/i18n/translations/zh.json        |  22 ++-
- 17 files changed, 513 insertions(+), 30 deletions(-)
+ apps/web/src/i18n/translations/de.json        |  20 ++-
+ apps/web/src/i18n/translations/en.json        |  20 ++-
+ apps/web/src/i18n/translations/es.json        |  20 ++-
+ apps/web/src/i18n/translations/fr.json        |  20 ++-
+ apps/web/src/i18n/translations/ja.json        |  20 ++-
+ apps/web/src/i18n/translations/ko.json        |  20 ++-
+ apps/web/src/i18n/translations/pl.json        |  20 ++-
+ apps/web/src/i18n/translations/pt-BR.json     |  20 ++-
+ apps/web/src/i18n/translations/ru.json        |  20 ++-
+ apps/web/src/i18n/translations/sv.json        |  20 ++-
+ apps/web/src/i18n/translations/zh.json        |  20 ++-
+ 20 files changed, 514 insertions(+), 20 deletions(-)
  create mode 100644 apps/web/src/components/chat/ThreadDirenvControl.tsx
  create mode 100644 apps/web/src/components/chat/useProjectEnvironmentBanner.tsx
  create mode 100644 apps/web/src/components/settings/ProjectEnvironmentSettings.tsx
 
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index bca4f3563d..cf722c6b5b 100644
+index 41cdf5e6a7..9b4a84d64c 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
-@@ -363,6 +363,7 @@ import { useProactivePanels } from "../hooks/useProactivePanels";
+@@ -385,6 +385,7 @@ import { useProactivePanels } from "../hooks/useProactivePanels";
  import { useIncrementalTimelineEntries } from "../hooks/useIncrementalTimelineEntries";
  import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
  import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
@@ -42,7 +45,7 @@ index bca4f3563d..cf722c6b5b 100644
  import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
  import { ComposerSurface } from "./chat/ComposerSurface";
  import { resolveThreadSyncPhase } from "../threadSync";
-@@ -1234,6 +1235,10 @@ export default function ChatView(props: ChatViewProps) {
+@@ -1361,6 +1362,10 @@ export default function ChatView(props: ChatViewProps) {
    const activeProjectScripts = activeProject ? resolveProjectScripts(settings, activeProject) : [];
    const { projectCloneBannerItem, projectCloneSendBlockReason } =
      useProjectCloneBanner(activeProjectRef);
@@ -53,7 +56,7 @@ index bca4f3563d..cf722c6b5b 100644
    const activeProjectDefaultModelSelection =
      !isServerThread && draftFallback
        ? draftFallback.selection
-@@ -2846,6 +2851,8 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3002,6 +3007,8 @@ export default function ChatView(props: ChatViewProps) {
            ),
          ]
        : [];
@@ -62,35 +65,35 @@ index bca4f3563d..cf722c6b5b 100644
      if (!localCheckoutBranchMismatch || !showBranchMismatchBanner || !activeBranchMismatchKey) {
        return [
          ...feedbackBannerItems,
-@@ -2856,6 +2863,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3012,6 +3019,7 @@ export default function ChatView(props: ChatViewProps) {
          ...projectCloneItems,
          ...freshSessionItems,
          ...heldSendItems,
 +        ...projectEnvironmentItems,
          ...systemComposerBannerItems,
+         ...handoffItems,
        ];
-     }
-@@ -2868,6 +2876,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3025,6 +3033,7 @@ export default function ChatView(props: ChatViewProps) {
        ...projectCloneItems,
        ...freshSessionItems,
        ...heldSendItems,
 +      ...projectEnvironmentItems,
        ...systemComposerBannerItems,
+       ...handoffItems,
        branchMismatchBannerItem(
-         {
 diff --git a/apps/web/src/components/chat/ThreadDetailsPanel.tsx b/apps/web/src/components/chat/ThreadDetailsPanel.tsx
-index 32de434760..f0803853b0 100644
+index 8c65d87f7d..6dc6d3e655 100644
 --- a/apps/web/src/components/chat/ThreadDetailsPanel.tsx
 +++ b/apps/web/src/components/chat/ThreadDetailsPanel.tsx
-@@ -24,6 +24,7 @@ import { useState, type ComponentProps } from "react";
+@@ -21,6 +21,7 @@ import { useState, type ComponentProps, type ReactNode } from "react";
  import { ThreadDetailsCard } from "./ThreadDetailsCard";
  import { OpenInPicker } from "./OpenInPicker";
- import { ThreadDetailsSection } from "./ThreadDetailsSection";
+ import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 +import { ThreadDirenvControl, useThreadDirenvStatus } from "./ThreadDirenvControl";
  import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
  import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
  import { ThreadRepositorySections } from "./ThreadRepositorySections";
-@@ -105,6 +106,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
+@@ -108,6 +109,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
      props.environmentId,
      props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
    );
@@ -102,7 +105,7 @@ index 32de434760..f0803853b0 100644
    const activeThreadRef = { environmentId: props.environmentId, threadId: props.threadId };
    const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
    const serverConfig = useServerConfigs().get(props.environmentId);
-@@ -188,6 +194,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
+@@ -191,6 +197,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
            environment: density === "full" && visible.environment,
            openIn: density !== "essential" && visible.openIn && props.showOpenInPicker,
            scripts: visible.scripts && props.activeProjectScripts !== undefined,
@@ -110,27 +113,17 @@ index 32de434760..f0803853b0 100644
            branch: offersGit && folderIsRepo && visible.branch,
            // Without a branch selector, linked pull requests still need somewhere to show.
            pullRequests: !(offersGit && folderIsRepo) && visible.branch,
-@@ -203,7 +210,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
-         return (
-           <>
-             <div className="group/details-items">
--              {show.environment || show.openIn || show.scripts ? (
-+              {show.environment || show.openIn || show.scripts || show.direnv ? (
-                 <ThreadDetailsSection
-                   headingId="thread-details-workspace-heading"
-                   title={gt("Workspace")}
-@@ -238,6 +245,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
-                       />
-                     ) : null}
- 
-+                    {show.direnv ? <ThreadDirenvControl status={direnvStatus} /> : null}
-+
-                     {show.scripts && props.activeProjectScripts ? (
-                       <ProjectScriptsControl
-                         environmentId={props.environmentId}
+@@ -229,6 +236,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
+               displayMode="panel"
+             />
+           ) : null,
++          direnv: show.direnv ? <ThreadDirenvControl status={direnvStatus} /> : null,
+           scripts:
+             show.scripts && props.activeProjectScripts ? (
+               <ProjectScriptsControl
 diff --git a/apps/web/src/components/chat/ThreadDirenvControl.tsx b/apps/web/src/components/chat/ThreadDirenvControl.tsx
 new file mode 100644
-index 0000000000..997d04907d
+index 0000000000..11ca120bbf
 --- /dev/null
 +++ b/apps/web/src/components/chat/ThreadDirenvControl.tsx
 @@ -0,0 +1,68 @@
@@ -194,20 +187,44 @@ index 0000000000..997d04907d
 +        )}
 +      >
 +        {indicator === "on"
-+          ? gt("On", { $context: "direnv environment status" })
++          ? gt({ context: "direnv environment status" })`On`
 +          : indicator === "approval"
-+            ? gt("Needs approval")
-+            : gt("Off", { $context: "direnv environment status" })}
++            ? gt`Needs approval`
++            : gt({ context: "direnv environment status" })`Off`}
 +      </span>
 +    </ThreadDetailsControl>
 +  );
 +}
+diff --git a/apps/web/src/components/chat/threadDetailsItems.test.ts b/apps/web/src/components/chat/threadDetailsItems.test.ts
+index 308ce7f5c9..f8e235e582 100644
+--- a/apps/web/src/components/chat/threadDetailsItems.test.ts
++++ b/apps/web/src/components/chat/threadDetailsItems.test.ts
+@@ -33,6 +33,7 @@ describe("thread details items", () => {
+       "machineLoad",
+       "environment",
+       "openIn",
++      "direnv",
+       "scripts",
+       "branch",
+       "git",
+diff --git a/apps/web/src/components/chat/threadDetailsItems.ts b/apps/web/src/components/chat/threadDetailsItems.ts
+index 67d7f55922..e7ddff4d09 100644
+--- a/apps/web/src/components/chat/threadDetailsItems.ts
++++ b/apps/web/src/components/chat/threadDetailsItems.ts
+@@ -82,6 +82,7 @@ export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibi
+ export const THREAD_DETAILS_BLOCKS = [
+   { id: "environment", group: "workspace", label: msg("Environment and worktree") },
+   { id: "openIn", group: "workspace", label: msg("Open in editor") },
++  { id: "direnv", group: "workspace", label: msg("direnv environment") },
+   { id: "scripts", group: "workspace", label: msg("Project scripts") },
+   { id: "branch", group: "versionControl", label: msg("Branch and pull request") },
+   { id: "git", group: "versionControl", label: msg("Git actions") },
 diff --git a/apps/web/src/components/chat/useProjectEnvironmentBanner.tsx b/apps/web/src/components/chat/useProjectEnvironmentBanner.tsx
 new file mode 100644
-index 0000000000..3cddc3d2c3
+index 0000000000..fef106c3ec
 --- /dev/null
 +++ b/apps/web/src/components/chat/useProjectEnvironmentBanner.tsx
-@@ -0,0 +1,135 @@
+@@ -0,0 +1,131 @@
 +import { useAtomValue } from "@effect/atom-react";
 +import type { ScopedProjectRef, ThreadId } from "@t3tools/contracts";
 +import {
@@ -268,7 +285,7 @@ index 0000000000..3cddc3d2c3
 +    if (result._tag === "Success" && !result.value.approved) {
 +      toastManager.add({
 +        type: "error",
-+        title: gt("Could not approve the .envrc"),
++        title: gt`Could not approve the .envrc`,
 +        description: result.value.error,
 +      });
 +    }
@@ -297,17 +314,13 @@ index 0000000000..3cddc3d2c3
 +    variant: changed ? "warning" : "info",
 +    icon: <TerminalSquareIcon />,
 +    title: changed
-+      ? gt("The project's .envrc changed since you approved it")
-+      : gt("This project has a direnv environment"),
++      ? gt`The project's .envrc changed since you approved it`
++      : gt`This project has a direnv environment`,
 +    description: review.tooLarge
-+      ? gt(
-+          "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
-+        )
++      ? gt`This .envrc is too large to review here. Run direnv allow in the project to approve it.`
 +      : changed
-+        ? gt("Agents keep the environment they started with until you approve the change.")
-+        : gt(
-+            "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
-+          ),
++        ? gt`Agents keep the environment they started with until you approve the change.`
++        : gt`Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.`,
 +    children: review.tooLarge ? undefined : (
 +      <pre className="mt-2 max-h-48 overflow-auto rounded-md bg-muted/50 px-3 py-2 font-mono text-xs leading-relaxed">
 +        {review.lines.map((line, index) => (
@@ -334,21 +347,21 @@ index 0000000000..3cddc3d2c3
 +        ) : null}
 +        {review.tooLarge ? null : (
 +          <Button size="xs" variant="default" disabled={pending} onClick={() => void onApprove()}>
-+            {changed ? gt("Approve change") : gt("Approve")}
++            {changed ? gt`Approve change` : gt`Approve`}
 +          </Button>
 +        )}
 +      </>
 +    ) : undefined,
-+    dismissLabel: gt("Not now"),
++    dismissLabel: gt`Not now`,
 +    onDismiss: () => projectEnvironment.dismiss(appAtomRegistry, target, review.sha256),
 +  };
 +}
 diff --git a/apps/web/src/components/settings/ProjectEnvironmentSettings.tsx b/apps/web/src/components/settings/ProjectEnvironmentSettings.tsx
 new file mode 100644
-index 0000000000..fed3afe375
+index 0000000000..05700c3e8d
 --- /dev/null
 +++ b/apps/web/src/components/settings/ProjectEnvironmentSettings.tsx
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,71 @@
 +import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 +import { useGT } from "gt-react";
 +
@@ -363,18 +376,16 @@ index 0000000000..fed3afe375
 +  const settings = useScopedSettings();
 +  const updateSettings = useUpdateScopedSettings();
 +  return (
-+    <SettingsSection id="project-environment" title={gt("direnv environment")}>
++    <SettingsSection id="project-environment" title={gt`direnv environment`}>
 +      <SettingsRow
 +        serverScoped
 +        settingKeys={["enableDirenvEnvironment"]}
 +        {...searchableSetting("project-direnv")}
-+        description={gt(
-+          "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+        )}
++        description={gt`Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.`}
 +        resetAction={
 +          settings.enableDirenvEnvironment !== DEFAULT_UNIFIED_SETTINGS.enableDirenvEnvironment ? (
 +            <SettingResetButton
-+              ariaLabel={gt("Reset direnv environment to default")}
++              ariaLabel={gt`Reset direnv environment to default`}
 +              onClick={() =>
 +                updateSettings({
 +                  enableDirenvEnvironment: DEFAULT_UNIFIED_SETTINGS.enableDirenvEnvironment,
@@ -390,7 +401,7 @@ index 0000000000..fed3afe375
 +            onCheckedChange={(checked) =>
 +              updateSettings({ enableDirenvEnvironment: Boolean(checked) })
 +            }
-+            aria-label={gt("Load direnv environment")}
++            aria-label={gt`Load direnv environment`}
 +          />
 +        }
 +      />
@@ -398,13 +409,11 @@ index 0000000000..fed3afe375
 +        serverScoped
 +        settingKeys={["trustDirenvChanges"]}
 +        {...searchableSetting("project-direnv-trust")}
-+        description={gt(
-+          "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+        )}
++        description={gt`Approve changes to an approved .envrc without asking. Only for repositories you fully control.`}
 +        resetAction={
 +          settings.trustDirenvChanges !== DEFAULT_UNIFIED_SETTINGS.trustDirenvChanges ? (
 +            <SettingResetButton
-+              ariaLabel={gt("Reset trust .envrc changes to default")}
++              ariaLabel={gt`Reset trust .envrc changes to default`}
 +              onClick={() =>
 +                updateSettings({ trustDirenvChanges: DEFAULT_UNIFIED_SETTINGS.trustDirenvChanges })
 +              }
@@ -417,7 +426,7 @@ index 0000000000..fed3afe375
 +            checked={settings.trustDirenvChanges}
 +            disabled={!settings.enableDirenvEnvironment}
 +            onCheckedChange={(checked) => updateSettings({ trustDirenvChanges: Boolean(checked) })}
-+            aria-label={gt("Trust .envrc changes")}
++            aria-label={gt`Trust .envrc changes`}
 +          />
 +        }
 +      />
@@ -425,7 +434,7 @@ index 0000000000..fed3afe375
 +  );
 +}
 diff --git a/apps/web/src/components/settings/WorktreesSettings.tsx b/apps/web/src/components/settings/WorktreesSettings.tsx
-index 51c529f5d7..a125363ab3 100644
+index 5b984a60bf..080768d6f3 100644
 --- a/apps/web/src/components/settings/WorktreesSettings.tsx
 +++ b/apps/web/src/components/settings/WorktreesSettings.tsx
 @@ -4,6 +4,7 @@ import { useGT } from "gt-react";
@@ -436,19 +445,19 @@ index 51c529f5d7..a125363ab3 100644
  import { ScopedSwitch } from "./ScopedSwitch";
  import { useSettingsScope } from "./SettingsScopeContext";
  import {
-@@ -74,6 +75,7 @@ export function WorktreesSettingsPanel() {
+@@ -72,6 +73,7 @@ export function WorktreesSettingsPanel() {
            <WorktreeSubmodulesRow />
          </AdvancedSettings>
        </SettingsSection>
 +      <ProjectEnvironmentSettings />
-       <SettingsSection id="worktree-branches" title={gt("Branches")}>
+       <SettingsSection id="worktree-branches" title={gt`Branches`}>
          <BranchNamingSettings />
        </SettingsSection>
 diff --git a/apps/web/src/components/settings/settingsSearch.ts b/apps/web/src/components/settings/settingsSearch.ts
-index e892033d37..e7d1d498a0 100644
+index 517509bc42..cd7c3c151b 100644
 --- a/apps/web/src/components/settings/settingsSearch.ts
 +++ b/apps/web/src/components/settings/settingsSearch.ts
-@@ -878,15 +878,6 @@ export const SETTINGS_SEARCH_ITEMS = [
+@@ -932,15 +932,6 @@ const SETTINGS_SEARCH_ITEMS = [
      scope: "environment-defaults",
      searchTerms: [msg("caffeinate sleep prevent stay awake power laptop lid inhibit")],
    },
@@ -464,7 +473,7 @@ index e892033d37..e7d1d498a0 100644
    {
      id: "background-activity",
      title: msg("Background activity"),
-@@ -1377,6 +1368,20 @@ export const SETTINGS_SEARCH_ITEMS = [
+@@ -1455,6 +1446,20 @@ const SETTINGS_SEARCH_ITEMS = [
      to: "/settings/projects",
      searchTerms: [msg("tracked folders multi repo workspace code-workspace rescan add folder")],
    },
@@ -486,615 +495,731 @@ index e892033d37..e7d1d498a0 100644
      id: "environment-icon",
      title: msg("Environment icon"),
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 780c8eb27f..d2ea0f4165 100644
+index c6060d0283..ca4af966c3 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -4302,6 +4302,8 @@
-   "ba03873d5356238b": "+{percent} % in {duration} · {time}",
-   "78c1d280f021a28f": "Von {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "0d0556795bc6e65d": "On",
-+  "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "Die Zwischenablage-API ist beim Kopieren der Admin-Anfrage nicht verfügbar.",
-   "aef4bec20e799aab": "Die Admin-Anfrage konnte nicht in die Zwischenablage kopiert werden.",
-   "409185e3d9bbdb2c": "Anfrage kopiert",
-@@ -4974,6 +4976,15 @@
-   "5f7f823c458baa51": "Versuche es erneut, um das Repository zu übernehmen.",
+@@ -10681,6 +10681,8 @@
+   "cc79e9adf707d227": ["Von ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": ", ["left"], " % übrig über ", ["accounts"], " Konten"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "16b103129740a410": "An",
++  "a76d9d883fe12710": "Aus",
+   "3484ce88f43275a5": "Die Zwischenablage-API ist beim Kopieren der Admin-Anfrage nicht verfügbar.",
+   "2009fe299751c846": "Die Admin-Anfrage konnte nicht in die Zwischenablage kopiert werden.",
+   "3dcd23340601462b": "Anfrage kopiert",
+@@ -11300,6 +11302,7 @@
+   "bc3eb65b3b8e1dd9": "Abstammung",
+   "ae019410a77801db": "Aufgaben des Agenten",
+   "8adb8d5bf0dd8021": "Rechnerauslastung",
++  "7c8d82793c9916ec": "direnv environment",
+   "65ffeb57c792abf4": "Herkunft und Nebenchats",
+   "be81ceabbb653b72": ["Bearbeitet ", ["label"]],
+   "42f51f3ddf0d05fa": ["Sucht im Web nach ", ["label"]],
+@@ -11577,6 +11580,15 @@
+   "1000b45bd0874a08": "Versuche es erneut, um das Repository zu übernehmen.",
    "64a465553433ba09": "Projekt entfernen",
    "403ea72058c9e917": "Wiederholen",
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "975d8b7ad2b8bc4d": "The project's .envrc changed since you approved it",
-+  "451cedec648eb86b": "This project has a direnv environment",
-+  "7ecef7e18ab712c7": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
-+  "5cbd93ff48829838": "Agents keep the environment they started with until you approve the change.",
-+  "ed0a2f455e4bd2d9": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
-+  "5c64c318fd879825": "Approve change",
-+  "f746b1e0bfb2ec4a": "Not now",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "bf814205096a0196": "The project's .envrc changed since you approved it",
++  "bdccf37571fa5e17": "This project has a direnv environment",
++  "2a5bdf153155dbcf": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
++  "8354d6b19dfdd426": "Agents keep the environment they started with until you approve the change.",
++  "a20958c30a45b0f1": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
++  "0b5d59cd9c5a4d1c": "Approve change",
++  "9145a516edab8a43": "Nicht jetzt",
 +  "3b2050fa2923a5b2": "Turn off for project",
-   "9ca929444b3489f2": "Das Skript wurde gelöscht, aber sein Tastenkürzel konnte nicht entfernt werden, weil sich die Berechtigung geändert hat.",
-   "1b08419319fbf29f": "Das Skript wurde gespeichert, aber diese Verbindung kann keine Tastenkürzel mehr ändern.",
-   "b165c3d7e9875f63": "Skript nicht gefunden.",
-@@ -9191,6 +9202,13 @@
-   "1c97d5a78ca1fdb6": "Worktree-Submodule",
+   "0b4734029bbd1829": "Das Skript wurde gelöscht, aber sein Tastenkürzel konnte nicht entfernt werden, weil sich die Berechtigung geändert hat.",
+   "547d15c444d601ac": "Das Skript wurde gespeichert, aber diese Verbindung kann keine Tastenkürzel mehr ändern.",
+   "a58c31c2faf929f3": "Skript nicht gefunden.",
+@@ -17689,6 +17701,11 @@
+   "c6cf90f7bf8cd51f": "Worktree-Submodule",
    "2c2b437431e4cd1d": "Keine Anbieter verfügbar",
    "561c7b30cbf698ec": "Zuletzt ausgewählt",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "67dbb17daffb0535": "Reset direnv environment to default",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-   "caceacc91363777f": "Projektdateien werden durchsucht…",
-   "5c05c11095f5fba8": "Projektdateien werden indiziert…",
-   "26b576ee6e175b29": "Keine passenden Bilddateien.",
-@@ -11937,8 +11955,6 @@
-   "5b8b854de7ee6f4d": "installierte cli versionen neuer verfügbar codex claude cursor grok fx kiro opencode",
-   "64f12530d55d2ad1": "fortsetzen laufende aktive unterbrochene arbeit neustart rechner absturz desktop update automatisch",
-   "214a98497c4ed05d": "caffeinate ruhezustand verhindern wach bleiben energie laptop deckel inhibit",
--  "f186d4f1f24efc34": "Load direnv environment",
--  "174e8ed57b585a50": "envrc nix flake devenv mise dev shell path tools environment variables agents",
-   "00469926c7027e2d": "ausgewogen leistung akku sparen erweitert git fetch anbieter zustand aktualisieren host energie überwachen inaktiv richtlinie",
-   "54e33e572cc71746": "standard arbeitsbereich modus entwurf lokal worktree",
-   "b2ece956b72c4a48": "Submodule",
-@@ -12016,6 +12032,8 @@
-   "f27f2e85e05f664c": "pull request pr geführtes review leitfaden vorlieben geschmack prompt eigener",
-   "01cff0c3cb858073": "befehle skripte setup ausführen dev-server checkout worktree t3.json import",
-   "756e41fd7e0b044c": "verfolgte ordner multi repo arbeitsbereich code-workspace neu scannen ordner hinzufügen",
-+  "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-+  "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-   "c349ea1db3f9e9f1": "Umgebungssymbol",
-   "18bd7981d6c50994": "rechner symbol seitenleiste mac mini studio laptop desktop server cloud vm",
-   "8ac2984f4e732091": "ausschalten einschalten deaktivieren aktivieren lokaler server agenten nur remote neustart",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "5698001f0319fc29": "Reset direnv environment to default",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
++  "28254fe56cdb686f": "Trust .envrc changes",
+   "114072624c01ed47": "Projektdateien werden durchsucht…",
+   "7fed42bf1b2dc8d9": "Projektdateien werden indiziert…",
+   "de9855441857d0f2": "Keine passenden Bilddateien.",
+@@ -20897,7 +20914,6 @@
+   "e53f6cbec5550e10": "fortsetzen laufende aktive unterbrochene arbeit neustart rechner absturz desktop update automatisch",
+   "613eaeb9848690c9": "caffeinate ruhezustand verhindern wach bleiben energie laptop deckel inhibit",
+   "24206b260a0da7a9": "Load direnv environment",
+-  "d91f201f474d7129": "envrc nix flake devenv mise dev shell path tools environment variables agents",
+   "97da9f198299a802": "ausgewogen leistung akku sparen erweitert git fetch anbieter zustand aktualisieren host energie überwachen inaktiv richtlinie",
+   "2daed4667c7dad3b": "standard arbeitsbereich modus entwurf lokal worktree",
+   "bc2c491bd598d957": "Submodule",
+@@ -20975,6 +20991,8 @@
+   "2188f8c4a49df39f": "pull request pr geführtes review leitfaden vorlieben geschmack prompt eigener",
+   "461a015c5a76d153": "befehle skripte setup ausführen dev-server checkout worktree t3.json import",
+   "fa837fdbe5649031": "verfolgte ordner multi repo arbeitsbereich code-workspace neu scannen ordner hinzufügen",
++  "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
++  "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
+   "56530cce23d87a06": "Umgebungssymbol",
+   "1101a5eddb2993e3": "rechner symbol seitenleiste mac mini studio laptop desktop server cloud vm",
+   "5c848638dd4603b3": "ausschalten einschalten deaktivieren aktivieren lokaler server agenten nur remote neustart",
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index f45c28607d..264cf93e00 100644
+index 321e0285fb..d5720feaa6 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -4301,6 +4301,8 @@
-   "ba03873d5356238b": "+{percent}% in {duration} · {time}",
-   "78c1d280f021a28f": "From {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "0d0556795bc6e65d": "On",
-+  "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "Clipboard API is unavailable while copying admin request.",
-   "aef4bec20e799aab": "Failed to copy admin request to the clipboard.",
-   "409185e3d9bbdb2c": "Request copied",
-@@ -4973,6 +4975,15 @@
-   "5f7f823c458baa51": "Retry to bring in the repository.",
+@@ -10389,6 +10389,8 @@
+   "cc79e9adf707d227": ["From ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": ", ["left"], "% left across ", ["accounts"], " accounts"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "16b103129740a410": "On",
++  "a76d9d883fe12710": "Off",
+   "3484ce88f43275a5": "Clipboard API is unavailable while copying admin request.",
+   "2009fe299751c846": "Failed to copy admin request to the clipboard.",
+   "3dcd23340601462b": "Request copied",
+@@ -11004,6 +11006,7 @@
+   "bc3eb65b3b8e1dd9": "Lineage",
+   "ae019410a77801db": "Agent tasks",
+   "8adb8d5bf0dd8021": "Machine load",
++  "7c8d82793c9916ec": "direnv environment",
+   "65ffeb57c792abf4": "Lineage and side chats",
+   "be81ceabbb653b72": ["Editing ", ["label"]],
+   "42f51f3ddf0d05fa": ["Searching the web for ", ["label"]],
+@@ -11266,6 +11269,15 @@
+   "1000b45bd0874a08": "Retry to bring in the repository.",
    "64a465553433ba09": "Remove project",
    "403ea72058c9e917": "Retry",
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "975d8b7ad2b8bc4d": "The project's .envrc changed since you approved it",
-+  "451cedec648eb86b": "This project has a direnv environment",
-+  "7ecef7e18ab712c7": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
-+  "5cbd93ff48829838": "Agents keep the environment they started with until you approve the change.",
-+  "ed0a2f455e4bd2d9": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
-+  "5c64c318fd879825": "Approve change",
-+  "f746b1e0bfb2ec4a": "Not now",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "bf814205096a0196": "The project's .envrc changed since you approved it",
++  "bdccf37571fa5e17": "This project has a direnv environment",
++  "2a5bdf153155dbcf": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
++  "8354d6b19dfdd426": "Agents keep the environment they started with until you approve the change.",
++  "a20958c30a45b0f1": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
++  "0b5d59cd9c5a4d1c": "Approve change",
++  "9145a516edab8a43": "Not now",
 +  "3b2050fa2923a5b2": "Turn off for project",
-   "9ca929444b3489f2": "The script was deleted, but its keyboard shortcut could not be removed because permission changed.",
-   "1b08419319fbf29f": "The script was saved, but this connection can no longer change keyboard shortcuts.",
-   "b165c3d7e9875f63": "Script not found.",
-@@ -9199,6 +9210,13 @@
-   "1c97d5a78ca1fdb6": "Worktree submodules",
+   "0b4734029bbd1829": "The script was deleted, but its keyboard shortcut could not be removed because permission changed.",
+   "547d15c444d601ac": "The script was saved, but this connection can no longer change keyboard shortcuts.",
+   "a58c31c2faf929f3": "Script not found.",
+@@ -17400,6 +17412,11 @@
+   "c6cf90f7bf8cd51f": "Worktree submodules",
    "2c2b437431e4cd1d": "No providers available",
    "561c7b30cbf698ec": "Last selected",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "67dbb17daffb0535": "Reset direnv environment to default",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-   "caceacc91363777f": "Searching project files…",
-   "5c05c11095f5fba8": "Indexing project files…",
-   "26b576ee6e175b29": "No matching image files.",
-@@ -11945,8 +11963,6 @@
-   "5b8b854de7ee6f4d": "installed cli versions newer available codex claude cursor grok fx kiro opencode",
-   "64f12530d55d2ad1": "resume running active interrupted work restart reboot machine crash desktop update automatically",
-   "214a98497c4ed05d": "caffeinate sleep prevent stay awake power laptop lid inhibit",
--  "f186d4f1f24efc34": "Load direnv environment",
--  "174e8ed57b585a50": "envrc nix flake devenv mise dev shell path tools environment variables agents",
-   "00469926c7027e2d": "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
-   "54e33e572cc71746": "default workspace mode draft local worktree",
-   "b2ece956b72c4a48": "Submodules",
-@@ -12024,6 +12040,8 @@
-   "f27f2e85e05f664c": "pull request pr guided review guide preferences taste prompt custom",
-   "01cff0c3cb858073": "commands scripts setup run dev server checkout worktree t3.json import",
-   "756e41fd7e0b044c": "tracked folders multi repo workspace code-workspace rescan add folder",
-+  "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-+  "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-   "c349ea1db3f9e9f1": "Environment icon",
-   "18bd7981d6c50994": "machine glyph sidebar mac mini studio laptop desktop server cloud vm",
-   "8ac2984f4e732091": "turn off on disable enable local server agents remote only restart",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "5698001f0319fc29": "Reset direnv environment to default",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
++  "28254fe56cdb686f": "Trust .envrc changes",
+   "114072624c01ed47": "Searching project files…",
+   "7fed42bf1b2dc8d9": "Indexing project files…",
+   "de9855441857d0f2": "No matching image files.",
+@@ -20569,7 +20586,6 @@
+   "e53f6cbec5550e10": "resume running active interrupted work restart reboot machine crash desktop update automatically",
+   "613eaeb9848690c9": "caffeinate sleep prevent stay awake power laptop lid inhibit",
+   "24206b260a0da7a9": "Load direnv environment",
+-  "d91f201f474d7129": "envrc nix flake devenv mise dev shell path tools environment variables agents",
+   "97da9f198299a802": "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
+   "2daed4667c7dad3b": "default workspace mode draft local worktree",
+   "bc2c491bd598d957": "Submodules",
+@@ -20647,6 +20663,8 @@
+   "2188f8c4a49df39f": "pull request pr guided review guide preferences taste prompt custom",
+   "461a015c5a76d153": "commands scripts setup run dev server checkout worktree t3.json import",
+   "fa837fdbe5649031": "tracked folders multi repo workspace code-workspace rescan add folder",
++  "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
++  "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
+   "56530cce23d87a06": "Environment icon",
+   "1101a5eddb2993e3": "machine glyph sidebar mac mini studio laptop desktop server cloud vm",
+   "5c848638dd4603b3": "turn off on disable enable local server agents remote only restart",
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 6b97abf9ec..e229cd501e 100644
+index 998e420491..09d59b3d2a 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -4299,6 +4299,8 @@
-   "ba03873d5356238b": "+{percent} % en {duration} · {time}",
-   "78c1d280f021a28f": "De {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "0d0556795bc6e65d": "On",
-+  "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "La API del portapapeles no está disponible al copiar la solicitud de administrador.",
-   "aef4bec20e799aab": "No se pudo copiar la solicitud de administrador al portapapeles.",
-   "409185e3d9bbdb2c": "Solicitud copiada",
-@@ -4971,6 +4973,15 @@
-   "5f7f823c458baa51": "Vuelve a intentarlo para traer el repositorio.",
+@@ -10546,6 +10546,8 @@
+   "cc79e9adf707d227": ["De ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": queda un ", ["left"], " % entre ", ["accounts"], " cuentas"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "16b103129740a410": "Activado",
++  "a76d9d883fe12710": "Desactivado",
+   "3484ce88f43275a5": "La API del portapapeles no está disponible al copiar la solicitud de administrador.",
+   "2009fe299751c846": "No se pudo copiar la solicitud de administrador al portapapeles.",
+   "3dcd23340601462b": "Solicitud copiada",
+@@ -11165,6 +11167,7 @@
+   "bc3eb65b3b8e1dd9": "Linaje",
+   "ae019410a77801db": "Tareas del agente",
+   "8adb8d5bf0dd8021": "Carga del equipo",
++  "7c8d82793c9916ec": "direnv environment",
+   "65ffeb57c792abf4": "Linaje y chats laterales",
+   "be81ceabbb653b72": ["Editando ", ["label"]],
+   "42f51f3ddf0d05fa": ["Buscando ", ["label"], " en la web"],
+@@ -11440,6 +11443,15 @@
+   "1000b45bd0874a08": "Vuelve a intentarlo para traer el repositorio.",
    "64a465553433ba09": "Quitar proyecto",
    "403ea72058c9e917": "Reintentar",
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "975d8b7ad2b8bc4d": "The project's .envrc changed since you approved it",
-+  "451cedec648eb86b": "This project has a direnv environment",
-+  "7ecef7e18ab712c7": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
-+  "5cbd93ff48829838": "Agents keep the environment they started with until you approve the change.",
-+  "ed0a2f455e4bd2d9": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
-+  "5c64c318fd879825": "Approve change",
-+  "f746b1e0bfb2ec4a": "Not now",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "bf814205096a0196": "The project's .envrc changed since you approved it",
++  "bdccf37571fa5e17": "This project has a direnv environment",
++  "2a5bdf153155dbcf": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
++  "8354d6b19dfdd426": "Agents keep the environment they started with until you approve the change.",
++  "a20958c30a45b0f1": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
++  "0b5d59cd9c5a4d1c": "Approve change",
++  "9145a516edab8a43": "Ahora no",
 +  "3b2050fa2923a5b2": "Turn off for project",
-   "9ca929444b3489f2": "El script se eliminó, pero no se pudo quitar su atajo de teclado porque cambiaron los permisos.",
-   "1b08419319fbf29f": "El script se guardó, pero esta conexión ya no puede cambiar los atajos de teclado.",
-   "b165c3d7e9875f63": "No se encontró el script.",
-@@ -9189,6 +9200,13 @@
-   "1c97d5a78ca1fdb6": "Submódulos de worktrees",
+   "0b4734029bbd1829": "El script se eliminó, pero no se pudo quitar su atajo de teclado porque cambiaron los permisos.",
+   "547d15c444d601ac": "El script se guardó, pero esta conexión ya no puede cambiar los atajos de teclado.",
+   "a58c31c2faf929f3": "No se encontró el script.",
+@@ -17612,6 +17624,11 @@
+   "c6cf90f7bf8cd51f": "Submódulos de worktrees",
    "2c2b437431e4cd1d": "No hay proveedores disponibles",
    "561c7b30cbf698ec": "Última selección",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "67dbb17daffb0535": "Reset direnv environment to default",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-   "caceacc91363777f": "Buscando archivos del proyecto…",
-   "5c05c11095f5fba8": "Indexando archivos del proyecto…",
-   "26b576ee6e175b29": "No hay archivos de imagen coincidentes.",
-@@ -11930,8 +11948,6 @@
-   "5b8b854de7ee6f4d": "instalado cli versiones más recientes disponibles codex claude cursor grok fx kiro opencode",
-   "64f12530d55d2ad1": "reanudar en ejecución activo interrumpido trabajo reiniciar máquina fallo actualización de escritorio automáticamente",
-   "214a98497c4ed05d": "caffeinate reposo evitar mantener activo energía portátil tapa inhibir",
--  "f186d4f1f24efc34": "Load direnv environment",
--  "174e8ed57b585a50": "envrc nix flake devenv mise dev shell path tools environment variables agents",
-   "00469926c7027e2d": "equilibrado rendimiento ahorro de batería avanzado git fetch proveedor estado actualizar host energía monitor inactivo política",
-   "54e33e572cc71746": "espacio de trabajo predeterminado modo borrador local worktree",
-   "b2ece956b72c4a48": "Submódulos",
-@@ -12009,6 +12025,8 @@
-   "f27f2e85e05f664c": "pull request pr revisión guiada guía preferencias gusto prompt personalizado",
-   "01cff0c3cb858073": "comandos scripts configuración ejecutar servidor de desarrollo checkout worktree t3.json importar",
-   "756e41fd7e0b044c": "carpetas seguidas multi repo espacio de trabajo code-workspace volver a escanear añadir carpeta",
-+  "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-+  "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-   "c349ea1db3f9e9f1": "Icono del entorno",
-   "18bd7981d6c50994": "máquina glifo barra lateral mac mini studio portátil escritorio servidor nube vm",
-   "8ac2984f4e732091": "apagar encender desactivar activar servidor local agentes solo remoto reiniciar",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "5698001f0319fc29": "Reset direnv environment to default",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
++  "28254fe56cdb686f": "Trust .envrc changes",
+   "114072624c01ed47": "Buscando archivos del proyecto…",
+   "7fed42bf1b2dc8d9": "Indexando archivos del proyecto…",
+   "de9855441857d0f2": "No hay archivos de imagen coincidentes.",
+@@ -20815,7 +20832,6 @@
+   "e53f6cbec5550e10": "reanudar en ejecución activo interrumpido trabajo reiniciar máquina fallo actualización de escritorio automáticamente",
+   "613eaeb9848690c9": "caffeinate reposo evitar mantener activo energía portátil tapa inhibir",
+   "24206b260a0da7a9": "Load direnv environment",
+-  "d91f201f474d7129": "envrc nix flake devenv mise dev shell path tools environment variables agents",
+   "97da9f198299a802": "equilibrado rendimiento ahorro de batería avanzado git fetch proveedor estado actualizar host energía monitor inactivo política",
+   "2daed4667c7dad3b": "espacio de trabajo predeterminado modo borrador local worktree",
+   "bc2c491bd598d957": "Submódulos",
+@@ -20893,6 +20909,8 @@
+   "2188f8c4a49df39f": "pull request pr revisión guiada guía preferencias gusto prompt personalizado",
+   "461a015c5a76d153": "comandos scripts configuración ejecutar servidor de desarrollo checkout worktree t3.json importar",
+   "fa837fdbe5649031": "carpetas seguidas multi repo espacio de trabajo code-workspace volver a escanear añadir carpeta",
++  "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
++  "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
+   "56530cce23d87a06": "Icono del entorno",
+   "1101a5eddb2993e3": "máquina glifo barra lateral mac mini studio portátil escritorio servidor nube vm",
+   "5c848638dd4603b3": "apagar encender desactivar activar servidor local agentes solo remoto reiniciar",
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index e433d214ff..6812792e8f 100644
+index 86c4575544..58f62539ff 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -4300,6 +4300,8 @@
-   "ba03873d5356238b": "+{percent} % dans {duration} · {time}",
-   "78c1d280f021a28f": "Depuis {sources}",
-   "e16b0b9b490c8bc7": "{label} : {value}",
-+  "0d0556795bc6e65d": "On",
-+  "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "L’API Presse-papiers n’est pas disponible pour copier la demande à l’administrateur.",
-   "aef4bec20e799aab": "Impossible de copier la demande à l’administrateur dans le presse-papiers.",
-   "409185e3d9bbdb2c": "Demande copiée",
-@@ -4972,6 +4974,15 @@
-   "5f7f823c458baa51": "Réessayez pour récupérer le dépôt.",
+@@ -10623,6 +10623,8 @@
+   "cc79e9adf707d227": ["Depuis ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], " : ", ["left"], " % restants sur ", ["accounts"], " comptes"],
+   "fb9a968239b0bfc2": [["label"], " : ", ["value"]],
++  "16b103129740a410": "Activé",
++  "a76d9d883fe12710": "Désactivé",
+   "3484ce88f43275a5": "L’API Presse-papiers n’est pas disponible pour copier la demande à l’administrateur.",
+   "2009fe299751c846": "Impossible de copier la demande à l’administrateur dans le presse-papiers.",
+   "3dcd23340601462b": "Demande copiée",
+@@ -11242,6 +11244,7 @@
+   "bc3eb65b3b8e1dd9": "Lignée",
+   "ae019410a77801db": "Tâches de l’agent",
+   "8adb8d5bf0dd8021": "Charge de la machine",
++  "7c8d82793c9916ec": "direnv environment",
+   "65ffeb57c792abf4": "Lignée et discussions annexes",
+   "be81ceabbb653b72": ["Modification de ", ["label"]],
+   "42f51f3ddf0d05fa": ["Recherche web de ", ["label"]],
+@@ -11520,6 +11523,15 @@
+   "1000b45bd0874a08": "Réessayez pour récupérer le dépôt.",
    "64a465553433ba09": "Retirer le projet",
    "403ea72058c9e917": "Réessayer",
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "975d8b7ad2b8bc4d": "The project's .envrc changed since you approved it",
-+  "451cedec648eb86b": "This project has a direnv environment",
-+  "7ecef7e18ab712c7": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
-+  "5cbd93ff48829838": "Agents keep the environment they started with until you approve the change.",
-+  "ed0a2f455e4bd2d9": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
-+  "5c64c318fd879825": "Approve change",
-+  "f746b1e0bfb2ec4a": "Not now",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "bf814205096a0196": "The project's .envrc changed since you approved it",
++  "bdccf37571fa5e17": "This project has a direnv environment",
++  "2a5bdf153155dbcf": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
++  "8354d6b19dfdd426": "Agents keep the environment they started with until you approve the change.",
++  "a20958c30a45b0f1": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
++  "0b5d59cd9c5a4d1c": "Approve change",
++  "9145a516edab8a43": "Pas maintenant",
 +  "3b2050fa2923a5b2": "Turn off for project",
-   "9ca929444b3489f2": "Le script a été supprimé, mais son raccourci clavier n’a pas pu être retiré car les autorisations ont changé.",
-   "1b08419319fbf29f": "Le script a été enregistré, mais cette connexion ne peut plus modifier les raccourcis clavier.",
-   "b165c3d7e9875f63": "Script introuvable.",
-@@ -9191,6 +9202,13 @@
-   "1c97d5a78ca1fdb6": "Sous-modules des worktrees",
+   "0b4734029bbd1829": "Le script a été supprimé, mais son raccourci clavier n’a pas pu être retiré car les autorisations ont changé.",
+   "547d15c444d601ac": "Le script a été enregistré, mais cette connexion ne peut plus modifier les raccourcis clavier.",
+   "a58c31c2faf929f3": "Script introuvable.",
+@@ -17702,6 +17714,11 @@
+   "c6cf90f7bf8cd51f": "Sous-modules des worktrees",
    "2c2b437431e4cd1d": "Aucun fournisseur disponible",
    "561c7b30cbf698ec": "Dernière sélection",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "67dbb17daffb0535": "Reset direnv environment to default",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-   "caceacc91363777f": "Recherche dans les fichiers du projet…",
-   "5c05c11095f5fba8": "Indexation des fichiers du projet…",
-   "26b576ee6e175b29": "Aucun fichier image correspondant.",
-@@ -11935,8 +11953,6 @@
-   "5b8b854de7ee6f4d": "installé cli versions plus récentes disponibles codex claude cursor grok fx kiro opencode",
-   "64f12530d55d2ad1": "reprendre en cours actif interrompu travail redémarrer redémarrage machine plantage mise à jour bureau automatiquement",
-   "214a98497c4ed05d": "caffeinate veille empêcher rester éveillé alimentation portable capot inhiber",
--  "f186d4f1f24efc34": "Load direnv environment",
--  "174e8ed57b585a50": "envrc nix flake devenv mise dev shell path tools environment variables agents",
-   "00469926c7027e2d": "équilibré performances économie batterie avancé git fetch fournisseur état actualisation hôte énergie surveillance inactif politique",
-   "54e33e572cc71746": "espace de travail par défaut mode brouillon local worktree",
-   "b2ece956b72c4a48": "Sous-modules",
-@@ -12014,6 +12030,8 @@
-   "f27f2e85e05f664c": "pull request pr revue guidée guide préférences goût prompt personnalisé",
-   "01cff0c3cb858073": "commandes scripts configuration exécuter serveur de dev extraction worktree t3.json importer",
-   "756e41fd7e0b044c": "dossiers suivis multi dépôt espace de travail code-workspace réanalyser ajouter dossier",
-+  "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-+  "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-   "c349ea1db3f9e9f1": "Icône de l’environnement",
-   "18bd7981d6c50994": "machine glyphe barre latérale mac mini studio portable bureau serveur cloud vm",
-   "8ac2984f4e732091": "désactiver activer serveur local agents distant uniquement redémarrer",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "5698001f0319fc29": "Reset direnv environment to default",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
++  "28254fe56cdb686f": "Trust .envrc changes",
+   "114072624c01ed47": "Recherche dans les fichiers du projet…",
+   "7fed42bf1b2dc8d9": "Indexation des fichiers du projet…",
+   "de9855441857d0f2": "Aucun fichier image correspondant.",
+@@ -20945,7 +20962,6 @@
+   "e53f6cbec5550e10": "reprendre en cours actif interrompu travail redémarrer redémarrage machine plantage mise à jour bureau automatiquement",
+   "613eaeb9848690c9": "caffeinate veille empêcher rester éveillé alimentation portable capot inhiber",
+   "24206b260a0da7a9": "Load direnv environment",
+-  "d91f201f474d7129": "envrc nix flake devenv mise dev shell path tools environment variables agents",
+   "97da9f198299a802": "équilibré performances économie batterie avancé git fetch fournisseur état actualisation hôte énergie surveillance inactif politique",
+   "2daed4667c7dad3b": "espace de travail par défaut mode brouillon local worktree",
+   "bc2c491bd598d957": "Sous-modules",
+@@ -21023,6 +21039,8 @@
+   "2188f8c4a49df39f": "pull request pr revue guidée guide préférences goût prompt personnalisé",
+   "461a015c5a76d153": "commandes scripts configuration exécuter serveur de dev extraction worktree t3.json importer",
+   "fa837fdbe5649031": "dossiers suivis multi dépôt espace de travail code-workspace réanalyser ajouter dossier",
++  "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
++  "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
+   "56530cce23d87a06": "Icône de l’environnement",
+   "1101a5eddb2993e3": "machine glyphe barre latérale mac mini studio portable bureau serveur cloud vm",
+   "5c848638dd4603b3": "désactiver activer serveur local agents distant uniquement redémarrer",
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 6f8fed9d3a..37e7a9622a 100644
+index b5789507e1..1e6f243fea 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -4289,6 +4289,8 @@
-   "ba03873d5356238b": "{duration}後に +{percent}% · {time}",
-   "78c1d280f021a28f": "取得元: {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "0d0556795bc6e65d": "On",
-+  "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "管理者へのリクエストをコピーする際にクリップボード API を利用できませんでした。",
-   "aef4bec20e799aab": "管理者へのリクエストをクリップボードにコピーできませんでした。",
-   "409185e3d9bbdb2c": "リクエストをコピーしました",
-@@ -4960,6 +4962,15 @@
-   "5f7f823c458baa51": "リポジトリを取り込むには再試行してください。",
+@@ -10064,6 +10064,8 @@
+   "cc79e9adf707d227": ["取得元: ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": ", ["accounts"], " 個のアカウントで残り ", ["left"], "%"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "16b103129740a410": "オン",
++  "a76d9d883fe12710": "オフ",
+   "3484ce88f43275a5": "管理者へのリクエストをコピーする際にクリップボード API を利用できませんでした。",
+   "2009fe299751c846": "管理者へのリクエストをクリップボードにコピーできませんでした。",
+   "3dcd23340601462b": "リクエストをコピーしました",
+@@ -10671,6 +10673,7 @@
+   "bc3eb65b3b8e1dd9": "系譜",
+   "ae019410a77801db": "エージェントのタスク",
+   "8adb8d5bf0dd8021": "マシンの負荷",
++  "7c8d82793c9916ec": "direnv environment",
+   "65ffeb57c792abf4": "系譜とサイドチャット",
+   "be81ceabbb653b72": [["label"], " を編集中"],
+   "42f51f3ddf0d05fa": ["Web で ", ["label"], " を検索中"],
+@@ -10932,6 +10935,15 @@
+   "1000b45bd0874a08": "リポジトリを取り込むには再試行してください。",
    "64a465553433ba09": "プロジェクトを削除",
    "403ea72058c9e917": "再試行",
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "975d8b7ad2b8bc4d": "The project's .envrc changed since you approved it",
-+  "451cedec648eb86b": "This project has a direnv environment",
-+  "7ecef7e18ab712c7": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
-+  "5cbd93ff48829838": "Agents keep the environment they started with until you approve the change.",
-+  "ed0a2f455e4bd2d9": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
-+  "5c64c318fd879825": "Approve change",
-+  "f746b1e0bfb2ec4a": "Not now",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "bf814205096a0196": "The project's .envrc changed since you approved it",
++  "bdccf37571fa5e17": "This project has a direnv environment",
++  "2a5bdf153155dbcf": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
++  "8354d6b19dfdd426": "Agents keep the environment they started with until you approve the change.",
++  "a20958c30a45b0f1": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
++  "0b5d59cd9c5a4d1c": "Approve change",
++  "9145a516edab8a43": "今はしない",
 +  "3b2050fa2923a5b2": "Turn off for project",
-   "9ca929444b3489f2": "スクリプトは削除されましたが、権限が変更されたため、キーボードショートカットを削除できませんでした。",
-   "1b08419319fbf29f": "スクリプトは保存されましたが、この接続ではキーボードショートカットを変更できなくなりました。",
-   "b165c3d7e9875f63": "スクリプトが見つかりません。",
-@@ -9146,6 +9157,13 @@
-   "1c97d5a78ca1fdb6": "ワークツリーのサブモジュール",
+   "0b4734029bbd1829": "スクリプトは削除されましたが、権限が変更されたため、キーボードショートカットを削除できませんでした。",
+   "547d15c444d601ac": "スクリプトは保存されましたが、この接続ではキーボードショートカットを変更できなくなりました。",
+   "a58c31c2faf929f3": "スクリプトが見つかりません。",
+@@ -16764,6 +16776,11 @@
+   "c6cf90f7bf8cd51f": "ワークツリーのサブモジュール",
    "2c2b437431e4cd1d": "利用できるプロバイダーはありません",
    "561c7b30cbf698ec": "前回の選択",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "67dbb17daffb0535": "Reset direnv environment to default",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-   "caceacc91363777f": "プロジェクトのファイルを検索しています…",
-   "5c05c11095f5fba8": "プロジェクトのファイルをインデックスしています…",
-   "26b576ee6e175b29": "一致する画像ファイルはありません。",
-@@ -11885,8 +11903,6 @@
-   "5b8b854de7ee6f4d": "インストール済み CLI バージョン 新しい 利用可能 Codex Claude Cursor Grok fx Kiro OpenCode update",
-   "64f12530d55d2ad1": "再開 実行中 アクティブ 中断 作業 再起動 マシン クラッシュ デスクトップ 更新 自動 resume",
-   "214a98497c4ed05d": "caffeinate スリープ 防止 スリープしない 電源 ノートパソコン 蓋 inhibit sleep",
--  "f186d4f1f24efc34": "Load direnv environment",
--  "174e8ed57b585a50": "envrc nix flake devenv mise dev shell path tools environment variables agents",
-   "00469926c7027e2d": "バランス パフォーマンス バッテリー節約 詳細 Git フェッチ プロバイダー ヘルス 更新 ホスト 電源 モニター アイドル ポリシー battery",
-   "54e33e572cc71746": "デフォルト ワークスペース モード 下書き ローカル ワークツリー workspace",
-   "b2ece956b72c4a48": "サブモジュール",
-@@ -11964,6 +11980,8 @@
-   "f27f2e85e05f664c": "プルリクエスト PR ガイド付き レビュー ガイド 好み テイスト プロンプト カスタム review guide",
-   "01cff0c3cb858073": "コマンド スクリプト セットアップ 実行 開発サーバー チェックアウト ワークツリー t3.json インポート scripts",
-   "756e41fd7e0b044c": "追跡フォルダー マルチリポジトリ ワークスペース code-workspace 再スキャン フォルダーを追加 tracked folders multi repo",
-+  "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-+  "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-   "c349ea1db3f9e9f1": "環境のアイコン",
-   "18bd7981d6c50994": "マシン グリフ サイドバー Mac mini Studio ノートパソコン デスクトップ サーバー クラウド VM machine",
-   "8ac2984f4e732091": "オフ オン 無効 有効 ローカルサーバー エージェント リモートのみ 再起動 local server",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "5698001f0319fc29": "Reset direnv environment to default",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
++  "28254fe56cdb686f": "Trust .envrc changes",
+   "114072624c01ed47": "プロジェクトのファイルを検索しています…",
+   "7fed42bf1b2dc8d9": "プロジェクトのファイルをインデックスしています…",
+   "de9855441857d0f2": "一致する画像ファイルはありません。",
+@@ -19931,7 +19948,6 @@
+   "e53f6cbec5550e10": "再開 実行中 アクティブ 中断 作業 再起動 マシン クラッシュ デスクトップ 更新 自動 resume",
+   "613eaeb9848690c9": "caffeinate スリープ 防止 スリープしない 電源 ノートパソコン 蓋 inhibit sleep",
+   "24206b260a0da7a9": "Load direnv environment",
+-  "d91f201f474d7129": "envrc nix flake devenv mise dev shell path tools environment variables agents",
+   "97da9f198299a802": "バランス パフォーマンス バッテリー節約 詳細 Git フェッチ プロバイダー ヘルス 更新 ホスト 電源 モニター アイドル ポリシー battery",
+   "2daed4667c7dad3b": "デフォルト ワークスペース モード 下書き ローカル ワークツリー workspace",
+   "bc2c491bd598d957": "サブモジュール",
+@@ -20009,6 +20025,8 @@
+   "2188f8c4a49df39f": "プルリクエスト PR ガイド付き レビュー ガイド 好み テイスト プロンプト カスタム review guide",
+   "461a015c5a76d153": "コマンド スクリプト セットアップ 実行 開発サーバー チェックアウト ワークツリー t3.json インポート scripts",
+   "fa837fdbe5649031": "追跡フォルダー マルチリポジトリ ワークスペース code-workspace 再スキャン フォルダーを追加 tracked folders multi repo",
++  "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
++  "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
+   "56530cce23d87a06": "環境のアイコン",
+   "1101a5eddb2993e3": "マシン グリフ サイドバー Mac mini Studio ノートパソコン デスクトップ サーバー クラウド VM machine",
+   "5c848638dd4603b3": "オフ オン 無効 有効 ローカルサーバー エージェント リモートのみ 再起動 local server",
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index b9f72343fd..104a395759 100644
+index e46e9c470c..3a9a78b8cf 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -4286,6 +4286,8 @@
-   "ba03873d5356238b": "{duration} 후 +{percent}% · {time}",
-   "78c1d280f021a28f": "출처: {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "0d0556795bc6e65d": "On",
-+  "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "관리자 요청을 복사하는 중 클립보드 API를 사용할 수 없습니다.",
-   "aef4bec20e799aab": "관리자 요청을 클립보드에 복사하지 못했습니다.",
-   "409185e3d9bbdb2c": "요청 복사됨",
-@@ -4957,6 +4959,15 @@
-   "5f7f823c458baa51": "저장소를 가져오려면 다시 시도하세요.",
+@@ -9922,6 +9922,8 @@
+   "cc79e9adf707d227": ["출처: ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": 계정 ", ["accounts"], "개에서 ", ["left"], "% 남음"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "16b103129740a410": "켬",
++  "a76d9d883fe12710": "끔",
+   "3484ce88f43275a5": "관리자 요청을 복사하는 중 클립보드 API를 사용할 수 없습니다.",
+   "2009fe299751c846": "관리자 요청을 클립보드에 복사하지 못했습니다.",
+   "3dcd23340601462b": "요청 복사됨",
+@@ -10524,6 +10526,7 @@
+   "bc3eb65b3b8e1dd9": "계보",
+   "ae019410a77801db": "에이전트 작업",
+   "8adb8d5bf0dd8021": "머신 부하",
++  "7c8d82793c9916ec": "direnv environment",
+   "65ffeb57c792abf4": "계보 및 사이드 채팅",
+   "be81ceabbb653b72": [["label"], " 편집 중"],
+   "42f51f3ddf0d05fa": ["웹에서 ", ["label"], " 검색 중"],
+@@ -10787,6 +10790,15 @@
+   "1000b45bd0874a08": "저장소를 가져오려면 다시 시도하세요.",
    "64a465553433ba09": "프로젝트 제거",
    "403ea72058c9e917": "다시 시도",
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "975d8b7ad2b8bc4d": "The project's .envrc changed since you approved it",
-+  "451cedec648eb86b": "This project has a direnv environment",
-+  "7ecef7e18ab712c7": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
-+  "5cbd93ff48829838": "Agents keep the environment they started with until you approve the change.",
-+  "ed0a2f455e4bd2d9": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
-+  "5c64c318fd879825": "Approve change",
-+  "f746b1e0bfb2ec4a": "Not now",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "bf814205096a0196": "The project's .envrc changed since you approved it",
++  "bdccf37571fa5e17": "This project has a direnv environment",
++  "2a5bdf153155dbcf": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
++  "8354d6b19dfdd426": "Agents keep the environment they started with until you approve the change.",
++  "a20958c30a45b0f1": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
++  "0b5d59cd9c5a4d1c": "Approve change",
++  "9145a516edab8a43": "나중에",
 +  "3b2050fa2923a5b2": "Turn off for project",
-   "9ca929444b3489f2": "스크립트를 삭제했지만 권한이 변경되어 단축키를 제거할 수 없습니다.",
-   "1b08419319fbf29f": "스크립트를 저장했지만 이 연결로는 더 이상 단축키를 변경할 수 없습니다.",
-   "b165c3d7e9875f63": "스크립트를 찾을 수 없습니다.",
-@@ -9149,6 +9160,13 @@
-   "1c97d5a78ca1fdb6": "워크트리 하위 모듈",
+   "0b4734029bbd1829": "스크립트를 삭제했지만 권한이 변경되어 단축키를 제거할 수 없습니다.",
+   "547d15c444d601ac": "스크립트를 저장했지만 이 연결로는 더 이상 단축키를 변경할 수 없습니다.",
+   "a58c31c2faf929f3": "스크립트를 찾을 수 없습니다.",
+@@ -16669,6 +16681,11 @@
+   "c6cf90f7bf8cd51f": "워크트리 하위 모듈",
    "2c2b437431e4cd1d": "사용 가능한 제공자가 없습니다",
    "561c7b30cbf698ec": "마지막 선택",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "67dbb17daffb0535": "Reset direnv environment to default",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-   "caceacc91363777f": "프로젝트 파일 검색 중…",
-   "5c05c11095f5fba8": "프로젝트 파일 색인 중…",
-   "26b576ee6e175b29": "일치하는 이미지 파일이 없습니다.",
-@@ -11881,8 +11899,6 @@
-   "5b8b854de7ee6f4d": "설치된 CLI 버전 최신 사용 가능 Codex Claude Cursor Grok fx Kiro OpenCode",
-   "64f12530d55d2ad1": "재개 실행 중 활성 중단된 작업 다시 시작 재부팅 머신 충돌 데스크톱 업데이트 자동",
-   "214a98497c4ed05d": "caffeinate 절전 방지 깨어 있기 전원 노트북 덮개 inhibit",
--  "f186d4f1f24efc34": "Load direnv environment",
--  "174e8ed57b585a50": "envrc nix flake devenv mise dev shell path tools environment variables agents",
-   "00469926c7027e2d": "균형 성능 배터리 절약 고급 git 가져오기 제공자 상태 새로 고침 호스트 전원 모니터 유휴 정책",
-   "54e33e572cc71746": "기본 작업 영역 모드 초안 로컬 워크트리",
-   "b2ece956b72c4a48": "하위 모듈",
-@@ -11960,6 +11976,8 @@
-   "f27f2e85e05f664c": "풀 리퀘스트 PR 안내 검토 가이드 기본 설정 취향 프롬프트 사용자 지정",
-   "01cff0c3cb858073": "명령 스크립트 설정 실행 개발 서버 체크아웃 워크트리 t3.json 가져오기",
-   "756e41fd7e0b044c": "추적 폴더 멀티 저장소 작업 영역 code-workspace 다시 스캔 폴더 추가",
-+  "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-+  "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-   "c349ea1db3f9e9f1": "환경 아이콘",
-   "18bd7981d6c50994": "머신 아이콘 사이드바 mac mini studio 노트북 데스크톱 서버 클라우드 vm",
-   "8ac2984f4e732091": "끄기 켜기 사용 안 함 사용 로컬 서버 에이전트 원격 전용 다시 시작",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "5698001f0319fc29": "Reset direnv environment to default",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
++  "28254fe56cdb686f": "Trust .envrc changes",
+   "114072624c01ed47": "프로젝트 파일 검색 중…",
+   "7fed42bf1b2dc8d9": "프로젝트 파일 색인 중…",
+   "de9855441857d0f2": "일치하는 이미지 파일이 없습니다.",
+@@ -19800,7 +19817,6 @@
+   "e53f6cbec5550e10": "재개 실행 중 활성 중단된 작업 다시 시작 재부팅 머신 충돌 데스크톱 업데이트 자동",
+   "613eaeb9848690c9": "caffeinate 절전 방지 깨어 있기 전원 노트북 덮개 inhibit",
+   "24206b260a0da7a9": "Load direnv environment",
+-  "d91f201f474d7129": "envrc nix flake devenv mise dev shell path tools environment variables agents",
+   "97da9f198299a802": "균형 성능 배터리 절약 고급 git 가져오기 제공자 상태 새로 고침 호스트 전원 모니터 유휴 정책",
+   "2daed4667c7dad3b": "기본 작업 영역 모드 초안 로컬 워크트리",
+   "bc2c491bd598d957": "하위 모듈",
+@@ -19878,6 +19894,8 @@
+   "2188f8c4a49df39f": "풀 리퀘스트 PR 안내 검토 가이드 기본 설정 취향 프롬프트 사용자 지정",
+   "461a015c5a76d153": "명령 스크립트 설정 실행 개발 서버 체크아웃 워크트리 t3.json 가져오기",
+   "fa837fdbe5649031": "추적 폴더 멀티 저장소 작업 영역 code-workspace 다시 스캔 폴더 추가",
++  "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
++  "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
+   "56530cce23d87a06": "환경 아이콘",
+   "1101a5eddb2993e3": "머신 아이콘 사이드바 mac mini studio 노트북 데스크톱 서버 클라우드 vm",
+   "5c848638dd4603b3": "끄기 켜기 사용 안 함 사용 로컬 서버 에이전트 원격 전용 다시 시작",
+diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
+index d5f44f3acc..4e0d7b79b7 100644
+--- a/apps/web/src/i18n/translations/pl.json
++++ b/apps/web/src/i18n/translations/pl.json
+@@ -11533,6 +11533,8 @@
+   "cc79e9adf707d227": ["Źródła: ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": pozostało ", ["left"], "% na ", ["accounts"], " kontach"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "16b103129740a410": "On",
++  "a76d9d883fe12710": "Off",
+   "3484ce88f43275a5": "Clipboard API jest niedostępne podczas kopiowania żądania do administratora.",
+   "2009fe299751c846": "Nie udało się skopiować żądania dla administratora do schowka.",
+   "3dcd23340601462b": "Skopiowano żądanie",
+@@ -12176,6 +12178,7 @@
+   "bc3eb65b3b8e1dd9": "Pochodzenie",
+   "ae019410a77801db": "Zadania agenta",
+   "8adb8d5bf0dd8021": "Obciążenie maszyny",
++  "7c8d82793c9916ec": "direnv environment",
+   "65ffeb57c792abf4": "Pochodzenie i czaty poboczne",
+   "be81ceabbb653b72": ["Edytowanie ", ["label"]],
+   "42f51f3ddf0d05fa": ["Wyszukiwanie ", ["label"], " w internecie"],
+@@ -12487,6 +12490,15 @@
+   "1000b45bd0874a08": "Ponów, aby sprowadzić repozytorium.",
+   "64a465553433ba09": "Usuń projekt",
+   "403ea72058c9e917": "Ponów",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "bf814205096a0196": "The project's .envrc changed since you approved it",
++  "bdccf37571fa5e17": "This project has a direnv environment",
++  "2a5bdf153155dbcf": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
++  "8354d6b19dfdd426": "Agents keep the environment they started with until you approve the change.",
++  "a20958c30a45b0f1": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
++  "0b5d59cd9c5a4d1c": "Approve change",
++  "9145a516edab8a43": "Not now",
++  "3b2050fa2923a5b2": "Turn off for project",
+   "0b4734029bbd1829": "Skrypt został usunięty, ale nie udało się usunąć jego skrótu klawiszowego, bo zmieniły się uprawnienia.",
+   "547d15c444d601ac": "Skrypt został zapisany, ale to połączenie nie może już zmieniać skrótów klawiszowych.",
+   "a58c31c2faf929f3": "Nie znaleziono skryptu.",
+@@ -19027,6 +19039,11 @@
+   "c6cf90f7bf8cd51f": "Submoduły worktree",
+   "2c2b437431e4cd1d": "Brak dostępnych dostawców",
+   "561c7b30cbf698ec": "Ostatnio wybrane",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "5698001f0319fc29": "Reset direnv environment to default",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
++  "28254fe56cdb686f": "Trust .envrc changes",
+   "114072624c01ed47": "Przeszukiwanie plików projektu…",
+   "7fed42bf1b2dc8d9": "Indeksowanie plików projektu…",
+   "de9855441857d0f2": "Brak pasujących plików obrazów.",
+@@ -22317,7 +22334,6 @@
+   "e53f6cbec5550e10": "wznów uruchomione aktywne przerwane praca restart ponowne uruchomienie maszyna awaria pulpit aktualizacja automatycznie",
+   "613eaeb9848690c9": "caffeinate uśpienie zapobiegaj nie usypiaj zasilanie laptop pokrywa blokuj",
+   "24206b260a0da7a9": "Load direnv environment",
+-  "d91f201f474d7129": "envrc nix flake devenv mise dev shell path tools environment variables agents",
+   "97da9f198299a802": "zrównoważony wydajność oszczędzanie baterii zaawansowane git fetch dostawca zdrowie odśwież host zasilanie monitor bezczynność zasady",
+   "2daed4667c7dad3b": "domyślny obszar roboczy tryb szkic lokalny worktree",
+   "bc2c491bd598d957": "Submoduły",
+@@ -22395,6 +22411,8 @@
+   "2188f8c4a49df39f": "pull request pr prowadzony przegląd przewodnik preferencje gust prompt własne",
+   "461a015c5a76d153": "komendy skrypty konfiguracja uruchom serwer dev checkout worktree t3.json import",
+   "fa837fdbe5649031": "śledzone foldery multi repo obszar roboczy code-workspace przeskanuj ponownie dodaj folder",
++  "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
++  "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
+   "56530cce23d87a06": "Ikona środowiska",
+   "1101a5eddb2993e3": "maszyna glif panel boczny mac mini studio laptop pulpit serwer chmura vm",
+   "5c848638dd4603b3": "wyłącz włącz wyłącz włącz lokalny serwer agenci tylko zdalnie restart",
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index ba68918409..6991ce38ca 100644
+index 32e025b66a..73b0f8fb68 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -4299,6 +4299,8 @@
-   "ba03873d5356238b": "+{percent}% em {duration} · {time}",
-   "78c1d280f021a28f": "De {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "0d0556795bc6e65d": "On",
-+  "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "A API da área de transferência não está disponível ao copiar o pedido para o administrador.",
-   "aef4bec20e799aab": "Falha ao copiar o pedido para o administrador para a área de transferência.",
-   "409185e3d9bbdb2c": "Pedido copiado",
-@@ -4971,6 +4973,15 @@
-   "5f7f823c458baa51": "Tente novamente para trazer o repositório.",
+@@ -10586,6 +10586,8 @@
+   "cc79e9adf707d227": ["De ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": ", ["left"], "% restante em ", ["accounts"], " contas"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "16b103129740a410": "Ativado",
++  "a76d9d883fe12710": "Desativado",
+   "3484ce88f43275a5": "A API da área de transferência não está disponível ao copiar o pedido para o administrador.",
+   "2009fe299751c846": "Falha ao copiar o pedido para o administrador para a área de transferência.",
+   "3dcd23340601462b": "Pedido copiado",
+@@ -11205,6 +11207,7 @@
+   "bc3eb65b3b8e1dd9": "Linhagem",
+   "ae019410a77801db": "Tarefas do agente",
+   "8adb8d5bf0dd8021": "Carga da máquina",
++  "7c8d82793c9916ec": "direnv environment",
+   "65ffeb57c792abf4": "Linhagem e conversas paralelas",
+   "be81ceabbb653b72": ["Editando ", ["label"]],
+   "42f51f3ddf0d05fa": ["Pesquisando ", ["label"], " na web"],
+@@ -11484,6 +11487,15 @@
+   "1000b45bd0874a08": "Tente novamente para trazer o repositório.",
    "64a465553433ba09": "Remover projeto",
    "403ea72058c9e917": "Tentar novamente",
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "975d8b7ad2b8bc4d": "The project's .envrc changed since you approved it",
-+  "451cedec648eb86b": "This project has a direnv environment",
-+  "7ecef7e18ab712c7": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
-+  "5cbd93ff48829838": "Agents keep the environment they started with until you approve the change.",
-+  "ed0a2f455e4bd2d9": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
-+  "5c64c318fd879825": "Approve change",
-+  "f746b1e0bfb2ec4a": "Not now",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "bf814205096a0196": "The project's .envrc changed since you approved it",
++  "bdccf37571fa5e17": "This project has a direnv environment",
++  "2a5bdf153155dbcf": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
++  "8354d6b19dfdd426": "Agents keep the environment they started with until you approve the change.",
++  "a20958c30a45b0f1": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
++  "0b5d59cd9c5a4d1c": "Approve change",
++  "9145a516edab8a43": "Agora não",
 +  "3b2050fa2923a5b2": "Turn off for project",
-   "9ca929444b3489f2": "O script foi excluído, mas o atalho de teclado não pôde ser removido porque a permissão mudou.",
-   "1b08419319fbf29f": "O script foi salvo, mas esta conexão não pode mais alterar atalhos de teclado.",
-   "b165c3d7e9875f63": "Script não encontrado.",
-@@ -9190,6 +9201,13 @@
-   "1c97d5a78ca1fdb6": "Submódulos do worktree",
+   "0b4734029bbd1829": "O script foi excluído, mas o atalho de teclado não pôde ser removido porque a permissão mudou.",
+   "547d15c444d601ac": "O script foi salvo, mas esta conexão não pode mais alterar atalhos de teclado.",
+   "a58c31c2faf929f3": "Script não encontrado.",
+@@ -17649,6 +17661,11 @@
+   "c6cf90f7bf8cd51f": "Submódulos do worktree",
    "2c2b437431e4cd1d": "Nenhum provedor disponível",
    "561c7b30cbf698ec": "Último selecionado",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "67dbb17daffb0535": "Reset direnv environment to default",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-   "caceacc91363777f": "Pesquisando arquivos do projeto…",
-   "5c05c11095f5fba8": "Indexando arquivos do projeto…",
-   "26b576ee6e175b29": "Nenhum arquivo de imagem correspondente.",
-@@ -11935,8 +11953,6 @@
-   "5b8b854de7ee6f4d": "cli instaladas versões mais novas disponíveis codex claude cursor grok fx kiro opencode",
-   "64f12530d55d2ad1": "retomar em execução ativo interrompido trabalho reiniciar reboot máquina falha atualização do desktop automaticamente",
-   "214a98497c4ed05d": "caffeinate repouso impedir manter acordado energia notebook tampa inibir",
--  "f186d4f1f24efc34": "Load direnv environment",
--  "174e8ed57b585a50": "envrc nix flake devenv mise dev shell path tools environment variables agents",
-   "00469926c7027e2d": "equilibrado desempenho economia de bateria avançado git fetch verificação de provedores atualizar host energia monitor política de ociosidade",
-   "54e33e572cc71746": "workspace padrão modo rascunho local worktree",
-   "b2ece956b72c4a48": "Submódulos",
-@@ -12014,6 +12030,8 @@
-   "f27f2e85e05f664c": "pull request pr revisão guiada guia preferências gosto prompt personalizado",
-   "01cff0c3cb858073": "comandos scripts setup executar servidor dev checkout worktree t3.json importar",
-   "756e41fd7e0b044c": "pastas rastreadas multi repo workspace code-workspace reescanear adicionar pasta",
-+  "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-+  "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-   "c349ea1db3f9e9f1": "Ícone do ambiente",
-   "18bd7981d6c50994": "máquina glifo barra lateral mac mini studio notebook desktop servidor nuvem vm",
-   "8ac2984f4e732091": "desligar ligar desativar ativar servidor local agentes só remoto reiniciar",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "5698001f0319fc29": "Reset direnv environment to default",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
++  "28254fe56cdb686f": "Trust .envrc changes",
+   "114072624c01ed47": "Pesquisando arquivos do projeto…",
+   "7fed42bf1b2dc8d9": "Indexando arquivos do projeto…",
+   "de9855441857d0f2": "Nenhum arquivo de imagem correspondente.",
+@@ -20853,7 +20870,6 @@
+   "e53f6cbec5550e10": "retomar em execução ativo interrompido trabalho reiniciar reboot máquina falha atualização do desktop automaticamente",
+   "613eaeb9848690c9": "caffeinate repouso impedir manter acordado energia notebook tampa inibir",
+   "24206b260a0da7a9": "Load direnv environment",
+-  "d91f201f474d7129": "envrc nix flake devenv mise dev shell path tools environment variables agents",
+   "97da9f198299a802": "equilibrado desempenho economia de bateria avançado git fetch verificação de provedores atualizar host energia monitor política de ociosidade",
+   "2daed4667c7dad3b": "workspace padrão modo rascunho local worktree",
+   "bc2c491bd598d957": "Submódulos",
+@@ -20931,6 +20947,8 @@
+   "2188f8c4a49df39f": "pull request pr revisão guiada guia preferências gosto prompt personalizado",
+   "461a015c5a76d153": "comandos scripts setup executar servidor dev checkout worktree t3.json importar",
+   "fa837fdbe5649031": "pastas rastreadas multi repo workspace code-workspace reescanear adicionar pasta",
++  "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
++  "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
+   "56530cce23d87a06": "Ícone do ambiente",
+   "1101a5eddb2993e3": "máquina glifo barra lateral mac mini studio notebook desktop servidor nuvem vm",
+   "5c848638dd4603b3": "desligar ligar desativar ativar servidor local agentes só remoto reiniciar",
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index cd904b6898..3e2c9bae1b 100644
+index 38e0e7ce7b..4ddc574162 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -4299,6 +4299,8 @@
-   "ba03873d5356238b": "+{percent}% через {duration} · {time}",
-   "78c1d280f021a28f": "Источник: {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "0d0556795bc6e65d": "On",
-+  "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "API буфера обмена недоступен при копировании запроса администратору.",
-   "aef4bec20e799aab": "Не удалось скопировать запрос администратору в буфер обмена.",
-   "409185e3d9bbdb2c": "Запрос скопирован",
-@@ -4971,6 +4973,15 @@
-   "5f7f823c458baa51": "Повторите, чтобы получить репозиторий.",
+@@ -11455,6 +11455,8 @@
+   "cc79e9adf707d227": ["Источник: ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": осталось ", ["left"], "% на ", ["accounts"], " аккаунтах"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "16b103129740a410": "Вкл.",
++  "a76d9d883fe12710": "Выкл.",
+   "3484ce88f43275a5": "API буфера обмена недоступен при копировании запроса администратору.",
+   "2009fe299751c846": "Не удалось скопировать запрос администратору в буфер обмена.",
+   "3dcd23340601462b": "Запрос скопирован",
+@@ -12102,6 +12104,7 @@
+   "bc3eb65b3b8e1dd9": "Родословная",
+   "ae019410a77801db": "Задачи агента",
+   "8adb8d5bf0dd8021": "Нагрузка на машину",
++  "7c8d82793c9916ec": "direnv environment",
+   "65ffeb57c792abf4": "Происхождение и побочные чаты",
+   "be81ceabbb653b72": ["Редактирование ", ["label"]],
+   "42f51f3ddf0d05fa": ["Поиск в интернете: ", ["label"]],
+@@ -12414,6 +12417,15 @@
+   "1000b45bd0874a08": "Повторите, чтобы получить репозиторий.",
    "64a465553433ba09": "Удалить проект",
    "403ea72058c9e917": "Повторить",
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "975d8b7ad2b8bc4d": "The project's .envrc changed since you approved it",
-+  "451cedec648eb86b": "This project has a direnv environment",
-+  "7ecef7e18ab712c7": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
-+  "5cbd93ff48829838": "Agents keep the environment they started with until you approve the change.",
-+  "ed0a2f455e4bd2d9": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
-+  "5c64c318fd879825": "Approve change",
-+  "f746b1e0bfb2ec4a": "Not now",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "bf814205096a0196": "The project's .envrc changed since you approved it",
++  "bdccf37571fa5e17": "This project has a direnv environment",
++  "2a5bdf153155dbcf": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
++  "8354d6b19dfdd426": "Agents keep the environment they started with until you approve the change.",
++  "a20958c30a45b0f1": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
++  "0b5d59cd9c5a4d1c": "Approve change",
++  "9145a516edab8a43": "Не сейчас",
 +  "3b2050fa2923a5b2": "Turn off for project",
-   "9ca929444b3489f2": "Скрипт удалён, но его сочетание клавиш не удалось удалить: изменились разрешения.",
-   "1b08419319fbf29f": "Скрипт сохранён, но это подключение больше не может менять сочетания клавиш.",
-   "b165c3d7e9875f63": "Скрипт не найден.",
-@@ -9191,6 +9202,13 @@
-   "1c97d5a78ca1fdb6": "Подмодули рабочих деревьев",
+   "0b4734029bbd1829": "Скрипт удалён, но его сочетание клавиш не удалось удалить: изменились разрешения.",
+   "547d15c444d601ac": "Скрипт сохранён, но это подключение больше не может менять сочетания клавиш.",
+   "a58c31c2faf929f3": "Скрипт не найден.",
+@@ -18826,6 +18838,11 @@
+   "c6cf90f7bf8cd51f": "Подмодули рабочих деревьев",
    "2c2b437431e4cd1d": "Нет доступных провайдеров",
    "561c7b30cbf698ec": "Последний выбранный",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "67dbb17daffb0535": "Reset direnv environment to default",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-   "caceacc91363777f": "Поиск файлов проекта…",
-   "5c05c11095f5fba8": "Индексация файлов проекта…",
-   "26b576ee6e175b29": "Нет подходящих изображений.",
-@@ -11936,8 +11954,6 @@
-   "5b8b854de7ee6f4d": "установленные cli версии новее доступно codex claude cursor grok fx kiro opencode",
-   "64f12530d55d2ad1": "возобновить выполняющаяся активная прерванная работа перезапуск перезагрузка компьютер сбой обновление десктоп автоматически",
-   "214a98497c4ed05d": "caffeinate сон не давать уснуть бодрствование питание ноутбук крышка блокировать",
--  "f186d4f1f24efc34": "Load direnv environment",
--  "174e8ed57b585a50": "envrc nix flake devenv mise dev shell path tools environment variables agents",
-   "00469926c7027e2d": "сбалансированный производительность экономия батареи дополнительно git fetch проверка провайдеров обновление питание хоста монитор простой политика",
-   "54e33e572cc71746": "рабочая область по умолчанию режим черновик локально рабочее дерево",
-   "b2ece956b72c4a48": "Подмодули",
-@@ -12015,6 +12031,8 @@
-   "f27f2e85e05f664c": "пул-реквест pr управляемое ревью руководство предпочтения вкус промпт свой",
-   "01cff0c3cb858073": "команды скрипты настройка запуск dev-сервер checkout рабочее дерево t3.json импорт",
-   "756e41fd7e0b044c": "отслеживаемые папки несколько репозиториев рабочая область code-workspace пересканировать добавить папку",
-+  "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-+  "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-   "c349ea1db3f9e9f1": "Значок окружения",
-   "18bd7981d6c50994": "значок компьютера боковая панель mac mini studio ноутбук десктоп сервер облако vm",
-   "8ac2984f4e732091": "выключить включить отключить локальный сервер агенты только удалённо перезапуск",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "5698001f0319fc29": "Reset direnv environment to default",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
++  "28254fe56cdb686f": "Trust .envrc changes",
+   "114072624c01ed47": "Поиск файлов проекта…",
+   "7fed42bf1b2dc8d9": "Индексация файлов проекта…",
+   "de9855441857d0f2": "Нет подходящих изображений.",
+@@ -22140,7 +22157,6 @@
+   "e53f6cbec5550e10": "возобновить выполняющаяся активная прерванная работа перезапуск перезагрузка компьютер сбой обновление десктоп автоматически",
+   "613eaeb9848690c9": "caffeinate сон не давать уснуть бодрствование питание ноутбук крышка блокировать",
+   "24206b260a0da7a9": "Load direnv environment",
+-  "d91f201f474d7129": "envrc nix flake devenv mise dev shell path tools environment variables agents",
+   "97da9f198299a802": "сбалансированный производительность экономия батареи дополнительно git fetch проверка провайдеров обновление питание хоста монитор простой политика",
+   "2daed4667c7dad3b": "рабочая область по умолчанию режим черновик локально рабочее дерево",
+   "bc2c491bd598d957": "Подмодули",
+@@ -22218,6 +22234,8 @@
+   "2188f8c4a49df39f": "пул-реквест pr управляемое ревью руководство предпочтения вкус промпт свой",
+   "461a015c5a76d153": "команды скрипты настройка запуск dev-сервер checkout рабочее дерево t3.json импорт",
+   "fa837fdbe5649031": "отслеживаемые папки несколько репозиториев рабочая область code-workspace пересканировать добавить папку",
++  "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
++  "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
+   "56530cce23d87a06": "Значок окружения",
+   "1101a5eddb2993e3": "значок компьютера боковая панель mac mini studio ноутбук десктоп сервер облако vm",
+   "5c848638dd4603b3": "выключить включить отключить локальный сервер агенты только удалённо перезапуск",
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 5cddc3ce5a..595e787ae2 100644
+index 04c3d3f50c..1ff58e1934 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -4300,6 +4300,8 @@
-   "ba03873d5356238b": "+{percent} % om {duration} · {time}",
-   "78c1d280f021a28f": "Från {sources}",
-   "e16b0b9b490c8bc7": "{label}: {value}",
-+  "0d0556795bc6e65d": "On",
-+  "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "Urklipps-API:t är inte tillgängligt vid kopiering av administratörsbegäran.",
-   "aef4bec20e799aab": "Kunde inte kopiera administratörsbegäran till urklipp.",
-   "409185e3d9bbdb2c": "Begäran kopierades",
-@@ -4972,6 +4974,15 @@
-   "5f7f823c458baa51": "Försök igen för att hämta in repot.",
+@@ -10511,6 +10511,8 @@
+   "cc79e9adf707d227": ["Från ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], ": ", ["left"], " % kvar över ", ["accounts"], " konton"],
+   "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
++  "16b103129740a410": "På",
++  "a76d9d883fe12710": "Av",
+   "3484ce88f43275a5": "Urklipps-API:t är inte tillgängligt vid kopiering av administratörsbegäran.",
+   "2009fe299751c846": "Kunde inte kopiera administratörsbegäran till urklipp.",
+   "3dcd23340601462b": "Begäran kopierades",
+@@ -11130,6 +11132,7 @@
+   "bc3eb65b3b8e1dd9": "Härkomst",
+   "ae019410a77801db": "Agentuppgifter",
+   "8adb8d5bf0dd8021": "Datorns belastning",
++  "7c8d82793c9916ec": "direnv environment",
+   "65ffeb57c792abf4": "Härkomst och sidochattar",
+   "be81ceabbb653b72": ["Redigerar ", ["label"]],
+   "42f51f3ddf0d05fa": ["Söker på webben efter ", ["label"]],
+@@ -11404,6 +11407,15 @@
+   "1000b45bd0874a08": "Försök igen för att hämta in repot.",
    "64a465553433ba09": "Ta bort projekt",
    "403ea72058c9e917": "Försök igen",
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "975d8b7ad2b8bc4d": "The project's .envrc changed since you approved it",
-+  "451cedec648eb86b": "This project has a direnv environment",
-+  "7ecef7e18ab712c7": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
-+  "5cbd93ff48829838": "Agents keep the environment they started with until you approve the change.",
-+  "ed0a2f455e4bd2d9": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
-+  "5c64c318fd879825": "Approve change",
-+  "f746b1e0bfb2ec4a": "Not now",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "bf814205096a0196": "The project's .envrc changed since you approved it",
++  "bdccf37571fa5e17": "This project has a direnv environment",
++  "2a5bdf153155dbcf": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
++  "8354d6b19dfdd426": "Agents keep the environment they started with until you approve the change.",
++  "a20958c30a45b0f1": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
++  "0b5d59cd9c5a4d1c": "Approve change",
++  "9145a516edab8a43": "Inte nu",
 +  "3b2050fa2923a5b2": "Turn off for project",
-   "9ca929444b3489f2": "Skriptet togs bort, men dess kortkommando kunde inte tas bort eftersom behörigheten ändrades.",
-   "1b08419319fbf29f": "Skriptet sparades, men den här anslutningen kan inte längre ändra kortkommandon.",
-   "b165c3d7e9875f63": "Skriptet hittades inte.",
-@@ -9197,6 +9208,13 @@
-   "1c97d5a78ca1fdb6": "Worktree-submoduler",
+   "0b4734029bbd1829": "Skriptet togs bort, men dess kortkommando kunde inte tas bort eftersom behörigheten ändrades.",
+   "547d15c444d601ac": "Skriptet sparades, men den här anslutningen kan inte längre ändra kortkommandon.",
+   "a58c31c2faf929f3": "Skriptet hittades inte.",
+@@ -17516,6 +17528,11 @@
+   "c6cf90f7bf8cd51f": "Worktree-submoduler",
    "2c2b437431e4cd1d": "Inga leverantörer tillgängliga",
    "561c7b30cbf698ec": "Senast vald",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "67dbb17daffb0535": "Reset direnv environment to default",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-   "caceacc91363777f": "Söker i projektfiler…",
-   "5c05c11095f5fba8": "Indexerar projektfiler…",
-   "26b576ee6e175b29": "Inga matchande bildfiler.",
-@@ -11943,8 +11961,6 @@
-   "5b8b854de7ee6f4d": "installerade cli versioner nyare tillgänglig codex claude cursor grok fx kiro opencode",
-   "64f12530d55d2ad1": "återuppta pågående aktiv avbrutet arbete omstart starta om dator krasch skrivbord uppdatering automatiskt",
-   "214a98497c4ed05d": "caffeinate viloläge förhindra håll vaken ström laptop lock förhindra",
--  "f186d4f1f24efc34": "Load direnv environment",
--  "174e8ed57b585a50": "envrc nix flake devenv mise dev shell path tools environment variables agents",
-   "00469926c7027e2d": "balanserad prestanda batterisparläge avancerat git fetch leverantör hälsa uppdatera värd ström övervakning inaktiv policy",
-   "54e33e572cc71746": "standard arbetsyta läge utkast lokal worktree",
-   "b2ece956b72c4a48": "Submoduler",
-@@ -12022,6 +12038,8 @@
-   "f27f2e85e05f664c": "pull request pr guidad granskning guide inställningar smak prompt anpassad",
-   "01cff0c3cb858073": "kommandon skript konfiguration kör dev-server utcheckning worktree t3.json importera",
-   "756e41fd7e0b044c": "spårade mappar multi repo arbetsyta code-workspace skanna om lägg till mapp",
-+  "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-+  "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-   "c349ea1db3f9e9f1": "Miljöns ikon",
-   "18bd7981d6c50994": "dator symbol sidofält mac mini studio laptop skrivbord server moln vm",
-   "8ac2984f4e732091": "stäng av slå på inaktivera aktivera lokal server agenter bara fjärr starta om",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "5698001f0319fc29": "Reset direnv environment to default",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
++  "28254fe56cdb686f": "Trust .envrc changes",
+   "114072624c01ed47": "Söker i projektfiler…",
+   "7fed42bf1b2dc8d9": "Indexerar projektfiler…",
+   "de9855441857d0f2": "Inga matchande bildfiler.",
+@@ -20724,7 +20741,6 @@
+   "e53f6cbec5550e10": "återuppta pågående aktiv avbrutet arbete omstart starta om dator krasch skrivbord uppdatering automatiskt",
+   "613eaeb9848690c9": "caffeinate viloläge förhindra håll vaken ström laptop lock förhindra",
+   "24206b260a0da7a9": "Load direnv environment",
+-  "d91f201f474d7129": "envrc nix flake devenv mise dev shell path tools environment variables agents",
+   "97da9f198299a802": "balanserad prestanda batterisparläge avancerat git fetch leverantör hälsa uppdatera värd ström övervakning inaktiv policy",
+   "2daed4667c7dad3b": "standard arbetsyta läge utkast lokal worktree",
+   "bc2c491bd598d957": "Submoduler",
+@@ -20802,6 +20818,8 @@
+   "2188f8c4a49df39f": "pull request pr guidad granskning guide inställningar smak prompt anpassad",
+   "461a015c5a76d153": "kommandon skript konfiguration kör dev-server utcheckning worktree t3.json importera",
+   "fa837fdbe5649031": "spårade mappar multi repo arbetsyta code-workspace skanna om lägg till mapp",
++  "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
++  "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
+   "56530cce23d87a06": "Miljöns ikon",
+   "1101a5eddb2993e3": "dator symbol sidofält mac mini studio laptop skrivbord server moln vm",
+   "5c848638dd4603b3": "stäng av slå på inaktivera aktivera lokal server agenter bara fjärr starta om",
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 2c24d19fdc..a41dc2096b 100644
+index 16862dfb53..4ffce1b69a 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -4305,6 +4305,8 @@
-   "ba03873d5356238b": "{duration}后 +{percent}% · {time}",
-   "78c1d280f021a28f": "来自 {sources}",
-   "e16b0b9b490c8bc7": "{label}：{value}",
-+  "0d0556795bc6e65d": "On",
-+  "b6b71b45e07c391b": "Off",
-   "ba67d0a9ff5dabf0": "复制管理员请求时剪贴板 API 不可用。",
-   "aef4bec20e799aab": "无法将管理员请求复制到剪贴板。",
-   "409185e3d9bbdb2c": "已复制申请",
-@@ -4977,6 +4979,15 @@
-   "5f7f823c458baa51": "重试即可重新获取仓库。",
+@@ -9705,6 +9705,8 @@
+   "cc79e9adf707d227": ["来自 ", ["sources"]],
+   "bdcef6cf8a531442": [["label"], "：", ["accounts"], " 个账号共剩余 ", ["left"], "%"],
+   "fb9a968239b0bfc2": [["label"], "：", ["value"]],
++  "16b103129740a410": "开启",
++  "a76d9d883fe12710": "关闭",
+   "3484ce88f43275a5": "复制管理员请求时剪贴板 API 不可用。",
+   "2009fe299751c846": "无法将管理员请求复制到剪贴板。",
+   "3dcd23340601462b": "已复制申请",
+@@ -10300,6 +10302,7 @@
+   "bc3eb65b3b8e1dd9": "会话关系",
+   "ae019410a77801db": "智能体任务",
+   "8adb8d5bf0dd8021": "机器负载",
++  "7c8d82793c9916ec": "direnv environment",
+   "65ffeb57c792abf4": "谱系和侧边聊天",
+   "be81ceabbb653b72": ["正在编辑 ", ["label"]],
+   "42f51f3ddf0d05fa": ["正在网上搜索 ", ["label"]],
+@@ -10542,6 +10545,15 @@
+   "1000b45bd0874a08": "重试即可重新获取仓库。",
    "64a465553433ba09": "移除项目",
    "403ea72058c9e917": "重试",
-+  "7818ab79df7e454d": "Could not approve the .envrc",
-+  "975d8b7ad2b8bc4d": "The project's .envrc changed since you approved it",
-+  "451cedec648eb86b": "This project has a direnv environment",
-+  "7ecef7e18ab712c7": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
-+  "5cbd93ff48829838": "Agents keep the environment they started with until you approve the change.",
-+  "ed0a2f455e4bd2d9": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
-+  "5c64c318fd879825": "Approve change",
-+  "f746b1e0bfb2ec4a": "Not now",
++  "7be214a3e91c1143": "Could not approve the .envrc",
++  "bf814205096a0196": "The project's .envrc changed since you approved it",
++  "bdccf37571fa5e17": "This project has a direnv environment",
++  "2a5bdf153155dbcf": "This .envrc is too large to review here. Run direnv allow in the project to approve it.",
++  "8354d6b19dfdd426": "Agents keep the environment they started with until you approve the change.",
++  "a20958c30a45b0f1": "Load its .envrc for agents and setup scripts in this project and the worktrees T3 Code creates. It runs code on this machine.",
++  "0b5d59cd9c5a4d1c": "Approve change",
++  "9145a516edab8a43": "暂不",
 +  "3b2050fa2923a5b2": "Turn off for project",
-   "9ca929444b3489f2": "脚本已删除，但由于权限变化，无法移除它的快捷键。",
-   "1b08419319fbf29f": "脚本已保存，但此连接已无法修改快捷键。",
-   "b165c3d7e9875f63": "找不到脚本。",
-@@ -9206,6 +9217,13 @@
-   "1c97d5a78ca1fdb6": "工作树子模块",
+   "0b4734029bbd1829": "脚本已删除，但由于权限变化，无法移除它的快捷键。",
+   "547d15c444d601ac": "脚本已保存，但此连接已无法修改快捷键。",
+   "a58c31c2faf929f3": "找不到脚本。",
+@@ -16371,6 +16383,11 @@
+   "c6cf90f7bf8cd51f": "工作树子模块",
    "2c2b437431e4cd1d": "没有可用的提供方",
    "561c7b30cbf698ec": "上次选择",
-+  "45ed5c748cf9280f": "direnv environment",
-+  "f2f0be3f5a7d3eaa": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
-+  "67dbb17daffb0535": "Reset direnv environment to default",
-+  "f186d4f1f24efc34": "Load direnv environment",
-+  "0b3e69e4f1271e7f": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
-+  "8e125dee1f9cd045": "Reset trust .envrc changes to default",
-+  "ab3818ce8734cd66": "Trust .envrc changes",
-   "caceacc91363777f": "正在搜索项目文件…",
-   "5c05c11095f5fba8": "正在索引项目文件…",
-   "26b576ee6e175b29": "没有匹配的图片文件。",
-@@ -11959,8 +11977,6 @@
-   "5b8b854de7ee6f4d": "已安装 cli 版本 更新 可用 codex claude cursor grok fx kiro opencode",
-   "64f12530d55d2ad1": "恢复 运行中 活跃 中断 工作 重启 重新启动 机器 崩溃 桌面 更新 自动",
-   "214a98497c4ed05d": "caffeinate 睡眠 阻止 保持唤醒 电源 笔记本 盖子 抑制",
--  "f186d4f1f24efc34": "Load direnv environment",
--  "174e8ed57b585a50": "envrc nix flake devenv mise dev shell path tools environment variables agents",
-   "00469926c7027e2d": "平衡 性能 省电 高级 git 获取 提供方 健康 刷新 主机 电源 监控 空闲 策略",
-   "54e33e572cc71746": "默认 工作区 模式 草稿 本地 工作树",
-   "b2ece956b72c4a48": "子模块",
-@@ -12038,6 +12054,8 @@
-   "f27f2e85e05f664c": "PR pr 引导式 审查 指南 偏好 品味 提示词 自定义",
-   "01cff0c3cb858073": "命令 脚本 设置 运行 开发服务器 工作副本 工作树 t3.json 导入",
-   "756e41fd7e0b044c": "跟踪的文件夹 多仓库 工作区 code-workspace 重新扫描 添加文件夹",
-+  "e33f9dd525c5c0d1": "direnv envrc nix flake devenv mise shell environment variables path allow",
-+  "98ad1fe5125bccd3": "direnv envrc approve allow changes automatically",
-   "c349ea1db3f9e9f1": "环境图标",
-   "18bd7981d6c50994": "机器 图标 侧边栏 mac mini studio 笔记本 台式机 服务器 云 vm",
-   "8ac2984f4e732091": "关闭 开启 禁用 启用 本地服务器 智能体 仅远程 重启",
++  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
++  "5698001f0319fc29": "Reset direnv environment to default",
++  "64f05bf3df3be93c": "Approve changes to an approved .envrc without asking. Only for repositories you fully control.",
++  "5c78fd6f6fc7d631": "Reset trust .envrc changes to default",
++  "28254fe56cdb686f": "Trust .envrc changes",
+   "114072624c01ed47": "正在搜索项目文件…",
+   "7fed42bf1b2dc8d9": "正在索引项目文件…",
+   "de9855441857d0f2": "没有匹配的图片文件。",
+@@ -19463,7 +19480,6 @@
+   "e53f6cbec5550e10": "恢复 运行中 活跃 中断 工作 重启 重新启动 机器 崩溃 桌面 更新 自动",
+   "613eaeb9848690c9": "caffeinate 睡眠 阻止 保持唤醒 电源 笔记本 盖子 抑制",
+   "24206b260a0da7a9": "Load direnv environment",
+-  "d91f201f474d7129": "envrc nix flake devenv mise dev shell path tools environment variables agents",
+   "97da9f198299a802": "平衡 性能 省电 高级 git 获取 提供方 健康 刷新 主机 电源 监控 空闲 策略",
+   "2daed4667c7dad3b": "默认 工作区 模式 草稿 本地 工作树",
+   "bc2c491bd598d957": "子模块",
+@@ -19541,6 +19557,8 @@
+   "2188f8c4a49df39f": "PR pr 引导式 审查 指南 偏好 品味 提示词 自定义",
+   "461a015c5a76d153": "命令 脚本 设置 运行 开发服务器 工作副本 工作树 t3.json 导入",
+   "fa837fdbe5649031": "跟踪的文件夹 多仓库 工作区 code-workspace 重新扫描 添加文件夹",
++  "cae7115d93ebeae4": "direnv envrc nix flake devenv mise shell environment variables path allow",
++  "5242e3f69eaddba4": "direnv envrc approve allow changes automatically",
+   "56530cce23d87a06": "环境图标",
+   "1101a5eddb2993e3": "机器 图标 侧边栏 mac mini studio 笔记本 台式机 服务器 云 vm",
+   "5c848638dd4603b3": "关闭 开启 禁用 启用 本地服务器 智能体 仅远程 重启",
 -- 
 2.56.0
 

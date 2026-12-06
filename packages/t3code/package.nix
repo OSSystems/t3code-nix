@@ -19,7 +19,7 @@
 }:
 
 let
-  version = "0.1.13";
+  version = "0.1.14";
 
   browser = chromium;
   browserProfileName = "t3-nix-${baseNameOf (toString browser.browser)}";
@@ -28,7 +28,7 @@ let
     owner = "pingdotgg";
     repo = "t3code";
     tag = "v${version}";
-    hash = "sha256-Frk9YQmkR5MrIo0+eMmYqFkit/Y2tf3JkOXy1c6srbs=";
+    hash = "sha256-sR8dtnMN4GgSDIxpHf184n5LmclPPLGXsw+twSI/IlE=";
   };
 
   patches = [
@@ -59,26 +59,42 @@ let
 
       # Backport of https://github.com/NixOS/nixpkgs/pull/582335: the downloaded browser cannot run on
       # NixOS. Keying the AppArmor profile by store path makes setup rerun after browser updates.
-      postPatch = (oldAttrs.postPatch or "") + ''
-        substituteInPlace apps/server/src/preview/PreviewBrowser.ts \
-          --replace-fail 'const executable = path.join(installRoot, release.version, executableName);' \
-                         'const executable = "${lib.getExe browser}";'
+      postPatch =
+        let
+          # v0.1.14 binds the dev server to 127.0.0.1 itself, so this nixpkgs substitution no longer matches.
+          nixpkgsPostPatch =
+            lib.replaceStrings
+              [
+                ''
+                  substituteInPlace apps/web/vite.config.ts \
+                    --replace-fail 'const host = explicitHost || "localhost";' \
+                                   'const host = explicitHost || "127.0.0.1";'
+                ''
+              ]
+              [ "" ]
+              (oldAttrs.postPatch or "");
+        in
+        nixpkgsPostPatch
+        + ''
+          substituteInPlace apps/server/src/preview/PreviewBrowser.ts \
+            --replace-fail 'const executable = path.join(installRoot, release.version, executableName);' \
+                           'const executable = "${lib.getExe browser}";'
 
-        substituteInPlace apps/server/src/preview/PreviewBrowserHost.ts \
-          --replace-fail 't3-chrome-headless-shell' '${browserProfileName}' \
-          --replace-fail '/**/tools/chrome-headless-shell/*/*/chrome-headless-shell' \
-                         '${browser.browser}/libexec/chromium/chromium'
+          substituteInPlace apps/server/src/preview/PreviewBrowserHost.ts \
+            --replace-fail 't3-chrome-headless-shell' '${browserProfileName}' \
+            --replace-fail '/**/tools/chrome-headless-shell/*/*/chrome-headless-shell' \
+                           '${browser.browser}/libexec/chromium/chromium'
 
-        substituteInPlace apps/server/src/cli/browser.ts \
-          --replace-fail 'const browser = yield* installedBrowser(baseDirPath);' \
-                         'const browser = Option.some("${lib.getExe browser}");'
+          substituteInPlace apps/server/src/cli/browser.ts \
+            --replace-fail 'const browser = yield* installedBrowser(baseDirPath);' \
+                           'const browser = Option.some("${lib.getExe browser}");'
 
-        # Backport of https://github.com/NixOS/nixpkgs/pull/575673: shared Electron runs the app
-        # unpackaged, so the backend would otherwise start in the read-only store.
-        substituteInPlace apps/desktop/src/app/DesktopEnvironment.ts \
-          --replace-fail 'backendCwd: input.isPackaged ? homeDirectory : appRoot,' \
-                         'backendCwd: homeDirectory,'
-      '';
+          # Backport of https://github.com/NixOS/nixpkgs/pull/575673: shared Electron runs the app
+          # unpackaged, so the backend would otherwise start in the read-only store.
+          substituteInPlace apps/desktop/src/app/DesktopEnvironment.ts \
+            --replace-fail 'backendCwd: input.isPackaged ? homeDirectory : appRoot,' \
+                           'backendCwd: homeDirectory,'
+        '';
 
       # Connect is disabled unless the public production identifiers are embedded at build time.
       preBuild = ''
@@ -233,7 +249,7 @@ let
           pnpmWorkspaces
           ;
         fetcherVersion = 4;
-        hash = "sha256-6dML9+jpxFIQDQ+PrOy1i6solqJJLT62sDSDQ/aozK4=";
+        hash = "sha256-Uh4XtyoGhBiFbuJQJ2xHgKdsnrZ3QixDQtLJqWfKLl4=";
       };
 
       passthru = (oldAttrs.passthru or { }) // {
