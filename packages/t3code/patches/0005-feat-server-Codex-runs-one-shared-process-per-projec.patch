@@ -1,4 +1,4 @@
-From 3d0d854389a19f7ac3c6947d5459e4c776268b71 Mon Sep 17 00:00:00 2001
+From 25eea24edf12d30ea341c65fdb53bf84830fd7e8 Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:01:40 -0300
 Subject: [PATCH 05/15] feat(server): Codex runs one shared process per project
@@ -14,7 +14,7 @@ project; threads with a stored session id keep it.
  4 files changed, 67 insertions(+), 1 deletion(-)
 
 diff --git a/apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts b/apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts
-index 9256fcdb1b..30718aafee 100644
+index 0b7f835682..62bb5b8a5f 100644
 --- a/apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts
 +++ b/apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts
 @@ -504,6 +504,50 @@ it.effect("a change to a thread's tool overrides waits for its work and replaces
@@ -69,10 +69,10 @@ index 9256fcdb1b..30718aafee 100644
    Effect.gen(function* () {
      const orchestrator = yield* Orchestrator.OrchestratorV2;
 diff --git a/apps/server/src/orchestration-v2/Orchestrator.ts b/apps/server/src/orchestration-v2/Orchestrator.ts
-index 32f5b5604f..c6829202cd 100644
+index ad11f45171..6258e0268b 100644
 --- a/apps/server/src/orchestration-v2/Orchestrator.ts
 +++ b/apps/server/src/orchestration-v2/Orchestrator.ts
-@@ -1898,13 +1898,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -1923,13 +1923,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
      readonly adapter: ProviderAdapter.ProviderAdapterV2["Service"];
      readonly providerInstanceId: ProviderInstanceId;
      readonly threadId: ThreadId;
@@ -89,7 +89,7 @@ index 32f5b5604f..c6829202cd 100644
                }),
              )
            : idAllocator.allocate.providerSession({
-@@ -3248,6 +3251,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -3278,6 +3281,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                adapter,
                providerInstanceId: queuedRun.providerInstanceId,
                threadId,
@@ -97,7 +97,7 @@ index 32f5b5604f..c6829202cd 100644
              }),
            ),
            Effect.mapError(
-@@ -7279,6 +7283,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -7370,6 +7374,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
              adapter: targetAdapter,
              providerInstanceId: input.modelSelection.instanceId,
              threadId: input.command.threadId,
@@ -105,7 +105,7 @@ index 32f5b5604f..c6829202cd 100644
            }),
          ));
        const targetProviderThreadBase: OrchestrationV2ProviderThread =
-@@ -9082,6 +9087,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9182,6 +9187,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
              adapter,
              providerInstanceId: modelSelection.instanceId,
              threadId: command.threadId,
@@ -113,7 +113,7 @@ index 32f5b5604f..c6829202cd 100644
            }),
          ));
        const providerThreadId =
-@@ -9531,6 +9537,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9631,6 +9637,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            adapter,
            providerInstanceId: modelSelection.instanceId,
            threadId: command.threadId,
@@ -122,10 +122,10 @@ index 32f5b5604f..c6829202cd 100644
        ));
      const existingProviderSession = projection.providerSessions.find(
 diff --git a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
-index feffb49019..ecf397b04f 100644
+index 167ac0703a..a696774316 100644
 --- a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
 +++ b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
-@@ -408,6 +408,7 @@ const makeNativeChildFixture = Effect.fnUntraced(function* () {
+@@ -409,6 +409,7 @@ const makeNativeChildFixture = Effect.fnUntraced(function* () {
    const childThreadId = ThreadId.make("native-child");
    const providerSessionId = idAllocator.derive.providerSession({
      providerInstanceId: modelSelection.instanceId,
@@ -133,7 +133,7 @@ index feffb49019..ecf397b04f 100644
    });
    const childThreadEvent = yield* makeThreadCreatedEvent({
      idAllocator,
-@@ -1493,6 +1494,7 @@ it.effect(
+@@ -1504,6 +1505,7 @@ it.effect(
          const threadB = ThreadId.make("thread-provider-session-manager-stopped-ended-b");
          const providerSessionId = idAllocator.derive.providerSession({
            providerInstanceId: modelSelection.instanceId,
@@ -141,7 +141,7 @@ index feffb49019..ecf397b04f 100644
          });
          yield* eventSink.write({
            events: [
-@@ -1641,6 +1643,7 @@ it.effect("ProviderSessionManagerV2 resumes a thread natively again after its st
+@@ -1652,6 +1654,7 @@ it.effect("ProviderSessionManagerV2 resumes a thread natively again after its st
        const threadId = ThreadId.make("thread-provider-session-manager-failed-start-resume");
        const providerSessionId = idAllocator.derive.providerSession({
          providerInstanceId: modelSelection.instanceId,
@@ -149,7 +149,7 @@ index feffb49019..ecf397b04f 100644
        });
        yield* eventSink.write({
          events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
-@@ -1723,6 +1726,7 @@ it.effect(
+@@ -1734,6 +1737,7 @@ it.effect(
          const sibling = ThreadId.make("thread-provider-session-manager-release-sibling");
          const providerSessionId = idAllocator.derive.providerSession({
            providerInstanceId: modelSelection.instanceId,
@@ -157,7 +157,7 @@ index feffb49019..ecf397b04f 100644
          });
          yield* eventSink.write({
            events: [
-@@ -4119,6 +4123,7 @@ it.effect.each([
+@@ -4138,6 +4142,7 @@ it.effect.each([
          });
          const providerSessionId = idAllocator.derive.providerSession({
            providerInstanceId: modelSelection.instanceId,
@@ -165,7 +165,7 @@ index feffb49019..ecf397b04f 100644
          });
  
          yield* eventSink.write({
-@@ -4400,6 +4405,7 @@ it.effect(
+@@ -4419,6 +4424,7 @@ it.effect(
          });
          const providerSessionId = idAllocator.derive.providerSession({
            providerInstanceId: modelSelection.instanceId,
@@ -173,7 +173,7 @@ index feffb49019..ecf397b04f 100644
          });
          const parentProviderThread = makeProviderThread({
            idAllocator,
-@@ -4760,6 +4766,7 @@ it.effect.each([
+@@ -4779,6 +4785,7 @@ it.effect.each([
          const parentRunId = idAllocator.derive.run({ threadId: parentThreadId, ordinal: 1 });
          const providerSessionId = idAllocator.derive.providerSession({
            providerInstanceId: modelSelection.instanceId,
@@ -181,7 +181,7 @@ index feffb49019..ecf397b04f 100644
          });
          yield* eventSink.write({
            events: [yield* makeThreadCreatedEvent({ idAllocator, threadId: parentThreadId, now })],
-@@ -4918,6 +4925,7 @@ it.effect(
+@@ -4937,6 +4944,7 @@ it.effect(
          const liveThreadId = ThreadId.make("thread-provider-session-manager-idle-detach-live");
          const providerSessionId = idAllocator.derive.providerSession({
            providerInstanceId: modelSelection.instanceId,
@@ -217,5 +217,5 @@ index 6f2236a11c..1e687c3944 100644
    delegatedTaskNode: (input) => NodeId.make(joinId("node", "delegated-task", input.commandId)),
    delegatedTaskThread: (input) =>
 -- 
-2.56.0
+2.56.1
 

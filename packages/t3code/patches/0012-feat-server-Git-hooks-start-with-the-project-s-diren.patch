@@ -1,4 +1,4 @@
-From 3caa9eb499eba19fba403ea21e235267b59bc629 Mon Sep 17 00:00:00 2001
+From 1fe9a2001592b24282376e2ff2890a60fe207cb3 Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:07:22 -0300
 Subject: [PATCH 12/15] feat(server): Git hooks start with the project's direnv
@@ -25,7 +25,7 @@ unapproved or failing .envrc runs Git without it, as before.
  10 files changed, 189 insertions(+), 21 deletions(-)
 
 diff --git a/apps/server/src/git/GitManager.test.ts b/apps/server/src/git/GitManager.test.ts
-index 771e1b2ab9..50ce896efc 100644
+index acbd227b32..02ff937deb 100644
 --- a/apps/server/src/git/GitManager.test.ts
 +++ b/apps/server/src/git/GitManager.test.ts
 @@ -68,6 +68,7 @@ import * as SourceControlProviderRegistry from "../sourceControl/SourceControlPr
@@ -204,10 +204,10 @@ index f108370876..fa280d2cc6 100644
                  ),
                )
 diff --git a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
-index cec387e1b2..36c4b9ec21 100644
+index 685a9f9307..b61f8f459f 100644
 --- a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
 +++ b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
-@@ -5351,6 +5351,7 @@ function runDirenvScenario(
+@@ -5612,6 +5612,7 @@ function runDirenvScenario(
              approve: () => Effect.die("unused"),
              prepare: () => Effect.succeed(true),
              enabled: () => Effect.succeed(true),
@@ -338,10 +338,10 @@ index 34a5a20008..8791fd3dd5 100644
  
  export const layer = Layer.effect(ProjectEnvironmentService, make());
 diff --git a/apps/server/src/server.ts b/apps/server/src/server.ts
-index ae971389b2..64361ef91f 100644
+index 2e6fb18633..37b3a2dad9 100644
 --- a/apps/server/src/server.ts
 +++ b/apps/server/src/server.ts
-@@ -492,9 +492,18 @@ const layerIssueService = Layer.merge(IssueService.layer, IssueTrackerConnection
+@@ -496,9 +496,18 @@ const layerIssueService = Layer.merge(IssueService.layer, IssueTrackerConnection
  // One instance serves MCP link calls and refreshes snapshots on thread events.
  const layerThreadIssueService = ThreadIssueService.layer;
  
@@ -360,7 +360,7 @@ index ae971389b2..64361ef91f 100644
    Layer.provideMerge(RuntimeLayer.layerProjectSetupScriptRunner),
    Layer.provideMerge(WorktreeSetupTracker.layer),
    Layer.provideMerge(GitVcsDriver.layer),
-@@ -513,6 +522,7 @@ const layerGitWorkflow = GitWorkflowService.layer.pipe(
+@@ -517,6 +526,7 @@ const layerGitWorkflow = GitWorkflowService.layer.pipe(
  );
  
  const layerSourceControlRepositoryService = SourceControlRepositoryService.layer.pipe(
@@ -368,7 +368,7 @@ index ae971389b2..64361ef91f 100644
    Layer.provideMerge(GitVcsDriver.layer),
    Layer.provideMerge(layerSourceControlProviderRegistry),
  );
-@@ -674,13 +684,7 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
+@@ -681,13 +691,7 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
        Layer.provide(RuntimeLayer.layerProjectService),
      ),
    ),
@@ -427,7 +427,7 @@ index 1f7631487b..c1024343f7 100644
            Effect.mapError(
              (cause) =>
 diff --git a/apps/server/src/vcs/GitVcsDriver.ts b/apps/server/src/vcs/GitVcsDriver.ts
-index c7830b48fb..57ed914836 100644
+index 21d616451c..19732b86f8 100644
 --- a/apps/server/src/vcs/GitVcsDriver.ts
 +++ b/apps/server/src/vcs/GitVcsDriver.ts
 @@ -203,6 +203,8 @@ export interface GitCommitOptions {
@@ -449,10 +449,10 @@ index c7830b48fb..57ed914836 100644
      ) => Effect.Effect<GitPushResult, GitCommandError>;
      /** The hooks a push from `cwd` would run now; null when it would run none. */
 diff --git a/apps/server/src/vcs/GitVcsDriverCore.ts b/apps/server/src/vcs/GitVcsDriverCore.ts
-index 3c59ce5436..946c1727de 100644
+index cd891f76e0..a3280115ad 100644
 --- a/apps/server/src/vcs/GitVcsDriverCore.ts
 +++ b/apps/server/src/vcs/GitVcsDriverCore.ts
-@@ -4728,6 +4728,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
+@@ -4994,6 +4994,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
              maxOutputBytes: REVIEW_METADATA_MAX_OUTPUT_BYTES,
              stdin: selection?.stdin,
              ...(options?.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
@@ -460,7 +460,7 @@ index 3c59ce5436..946c1727de 100644
              ...(progress ? { progress } : {}),
            });
            return { selection, result };
-@@ -5032,6 +5033,11 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
+@@ -5298,6 +5299,11 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
      // The branch read above is compared and pushed by its own ref, so a checkout that changes
      // meanwhile cannot send, or vouch for, another branch's commits.
      const source = details.branch ? `refs/heads/${details.branch}` : "HEAD";
@@ -472,7 +472,7 @@ index 3c59ce5436..946c1727de 100644
      // Callers pass exact Git remote names; trim() would strip Unicode whitespace Git allows.
      const requestedRemoteName = options?.remoteName || null;
      if (requestedRemoteName) {
-@@ -5040,7 +5046,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
+@@ -5306,7 +5312,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
          "GitVcsDriver.pushCurrentBranch.pushWithRequestedRemote",
          cwd,
          ["push", "--", requestedRemoteName, `${source}:refs/heads/${publishBranch}`],
@@ -481,7 +481,7 @@ index 3c59ce5436..946c1727de 100644
        );
        return {
          status: "pushed" as const,
-@@ -5158,7 +5164,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
+@@ -5424,7 +5430,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
            : "GitVcsDriver.pushCurrentBranch.pushWithUpstream",
          cwd,
          ["push", "--", remoteName, `${source}:refs/heads/${publishBranch}`],
@@ -490,7 +490,7 @@ index 3c59ce5436..946c1727de 100644
        );
        return {
          status: "pushed" as const,
-@@ -5173,7 +5179,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
+@@ -5439,7 +5445,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
          "GitVcsDriver.pushCurrentBranch.pushUpstream",
          cwd,
          ["push", "--", destination.remoteName, `${source}:refs/heads/${destination.branchName}`],
@@ -499,7 +499,7 @@ index 3c59ce5436..946c1727de 100644
        );
        return {
          status: "pushed" as const,
-@@ -5199,10 +5205,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
+@@ -5465,10 +5471,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function*
          detail: `Could not resolve where to push ${options.expectedBranch}. Nothing was pushed.`,
        });
      }
@@ -533,5 +533,5 @@ index 41e357da34..003d3f0906 100644
  approve it. After that, T3 Code runs `direnv allow` itself in the project and in every worktree it
  creates, so you no longer need a setup script for it. A project you already allowed with
 -- 
-2.56.0
+2.56.1
 

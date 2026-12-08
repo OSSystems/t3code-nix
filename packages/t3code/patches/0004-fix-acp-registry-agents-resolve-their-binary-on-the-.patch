@@ -1,4 +1,4 @@
-From 155781a138e179898ab7d5365cf6707055a7982f Mon Sep 17 00:00:00 2001
+From cc0118eecc89a50ea3e667d8092411721e05ce13 Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.com.br>
 Date: Fri, 30 Oct 2026 07:59:53 -0300
 Subject: [PATCH 04/15] fix(acp): registry agents resolve their binary on the
@@ -143,5 +143,5 @@ index 14d6127ac5..7eb7c17fc3 100644
            customModels: readCustomModelEntries(options.settings.customModels).map(
              (entry) => entry.slug,
 -- 
-2.56.0
+2.56.1
 
