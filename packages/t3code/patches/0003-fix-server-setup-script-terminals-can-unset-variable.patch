@@ -1,4 +1,4 @@
-From 442a740bb2e6c5d725ecc06308aebf100c802bc1 Mon Sep 17 00:00:00 2001
+From 5258d31948f5037a383c273fa393a9c4606d0c1c Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:01:06 -0300
 Subject: [PATCH 03/15] fix(server): setup script terminals can unset variables
@@ -12,7 +12,7 @@ provider instance unsets; `open` now also accepts them from server callers.
  2 files changed, 11 insertions(+), 1 deletion(-)
 
 diff --git a/apps/server/src/terminal/Manager.test.ts b/apps/server/src/terminal/Manager.test.ts
-index a2e0d6d901..9bb20afdfd 100644
+index 612c04e25e..fa3e755f51 100644
 --- a/apps/server/src/terminal/Manager.test.ts
 +++ b/apps/server/src/terminal/Manager.test.ts
 @@ -2044,6 +2044,10 @@ it.layer(
@@ -35,10 +35,10 @@ index a2e0d6d901..9bb20afdfd 100644
    );
  
 diff --git a/apps/server/src/terminal/Manager.ts b/apps/server/src/terminal/Manager.ts
-index c0337ee772..e5ed8b4f7d 100644
+index 5bb7748816..71c105f9c2 100644
 --- a/apps/server/src/terminal/Manager.ts
 +++ b/apps/server/src/terminal/Manager.ts
-@@ -190,12 +190,17 @@ export class TerminalCwdRecovery extends Context.Reference<
+@@ -195,12 +195,17 @@ export class TerminalCwdRecovery extends Context.Reference<
    (error: TerminalCwdNotFoundError) => Effect.Effect<void, TerminalCwdNotFoundError>
  >("t3/terminal/TerminalCwdRecovery", { defaultValue: () => (error) => Effect.fail(error) }) {}
  
@@ -58,5 +58,5 @@ index c0337ee772..e5ed8b4f7d 100644
      ) => Effect.Effect<TerminalSessionSnapshot, TerminalError>;
  
 -- 
-2.56.0
+2.56.1
 

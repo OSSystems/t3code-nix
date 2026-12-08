@@ -16,10 +16,26 @@
   t3code,
   vulkan-loader,
   xdg-utils,
+  zstd,
 }:
 
 let
-  version = "0.1.14";
+  version = "0.1.15";
+
+  # v0.1.15 pins pnpm 12.26.0. nixpkgs' pnpm 12.9.0 rejects its lockfile: it compares the
+  # catalog specifier of an overridden dependency (undici) against the wrong side.
+  pnpm =
+    (pnpm_12.override {
+      version = "12.26.0";
+      srcHash = "sha256-2tfLwn9otsByuIEozksOVV9f7jcPhIkVveMd6CfkQdc=";
+      cargoHash = "sha256-VIwECY9es+86zTHN6nI+E8AakBn+1aB1+U0jbcV2H88=";
+      # The nixpkgs webpki bump is already in this release.
+      cargoPatches = [ ];
+    }).overrideAttrs
+      (oldAttrs: {
+        # 12.26 links its store compression against the system zstd.
+        buildInputs = oldAttrs.buildInputs ++ [ zstd ];
+      });
 
   browser = chromium;
   browserProfileName = "t3-nix-${baseNameOf (toString browser.browser)}";
@@ -28,7 +44,7 @@ let
     owner = "pingdotgg";
     repo = "t3code";
     tag = "v${version}";
-    hash = "sha256-sR8dtnMN4GgSDIxpHf184n5LmclPPLGXsw+twSI/IlE=";
+    hash = "sha256-Xuey54cYbOaXg3RCbqgC+3+DKx/f56zhJ5CGxtPRR+I=";
   };
 
   patches = [
@@ -105,7 +121,10 @@ let
       # Backport of https://github.com/NixOS/nixpkgs/pull/589125: voice input loads speech
       # libraries that need libstdc++ and Vulkan, and window capture needs the GNOME extension
       # and the KDE and Hyprland helpers.
-      nativeBuildInputs = oldAttrs.nativeBuildInputs ++ [ autoPatchelfHook ];
+      nativeBuildInputs = lib.remove pnpm_12 oldAttrs.nativeBuildInputs ++ [
+        pnpm
+        autoPatchelfHook
+      ];
       buildInputs = oldAttrs.buildInputs ++ [
         stdenv.cc.cc.lib
         vulkan-loader
@@ -240,7 +259,7 @@ let
       ];
 
       pnpmDeps = fetchPnpmDeps {
-        pnpm = pnpm_12;
+        inherit pnpm;
         inherit (finalAttrs)
           pname
           version
@@ -249,7 +268,7 @@ let
           pnpmWorkspaces
           ;
         fetcherVersion = 4;
-        hash = "sha256-Uh4XtyoGhBiFbuJQJ2xHgKdsnrZ3QixDQtLJqWfKLl4=";
+        hash = "sha256-x8MQU193jajSmx6WjkiFnVjX7JNHQsqX02DTTE8OJMc=";
       };
 
       passthru = (oldAttrs.passthru or { }) // {

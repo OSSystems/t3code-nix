@@ -1,4 +1,4 @@
-From 03452cb10a133234680434541c3c3fbd69850a80 Mon Sep 17 00:00:00 2001
+From d1e41ca634e6d766bc8094a5f415ac0b4440315a Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.com.br>
 Date: Fri, 30 Oct 2026 09:10:55 -0300
 Subject: [PATCH 11/15] feat(muse): Muse agents start with the project's direnv
@@ -11,7 +11,7 @@ thread's direnv environment, so tools a project provides through its .envrc were
  1 file changed, 2 insertions(+), 1 deletion(-)
 
 diff --git a/packages/provider-muse/src/server/adapter.ts b/packages/provider-muse/src/server/adapter.ts
-index 0e10c715e4..114a5a1dad 100644
+index 1923428a7f..5b2541eebf 100644
 --- a/packages/provider-muse/src/server/adapter.ts
 +++ b/packages/provider-muse/src/server/adapter.ts
 @@ -40,6 +40,7 @@ import * as Semaphore from "effect/Semaphore";
@@ -22,15 +22,15 @@ index 0e10c715e4..114a5a1dad 100644
  import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
  import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
  import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-@@ -1795,7 +1796,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
-         const epoch = ++hostEpoch;
+@@ -1796,7 +1797,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
          const mcpSession = yield* mcpSessions.read(input.threadId);
          const environment = McpProviderSession.withAgentDeviceEnvironment(
--          options.environment,
-+          DirenvEnvironment.withThreadDirenvEnvironment(options.environment, input.threadId),
-           mcpSession,
-         );
-         const launch = yield* agentScope.wrap({
+           {
+-            ...options.environment,
++            ...DirenvEnvironment.withThreadDirenvEnvironment(options.environment, input.threadId),
+             // PortScanner.AGENT_THREAD_ENV, as a literal because this package cannot reach apps/server.
+             T3CODE_THREAD_ID: input.threadId,
+           },
 -- 
-2.56.0
+2.56.1
 

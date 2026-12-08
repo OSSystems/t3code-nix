@@ -1,4 +1,4 @@
-From bc2cb5025c6abfc0cdb15e0b2579151f5a3fbb39 Mon Sep 17 00:00:00 2001
+From 4190b83ee266b2741a687711d0ddc0a66bd2fe50 Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:06:39 -0300
 Subject: [PATCH 09/15] feat(mobile): ask to approve a project's .envrc and add
@@ -252,10 +252,10 @@ index 0000000000..3c3b761050
 +  );
 +}
 diff --git a/apps/mobile/src/features/threads/ThreadDetailScreen.tsx b/apps/mobile/src/features/threads/ThreadDetailScreen.tsx
-index fff1e04343..923353b5d2 100644
+index c89a17adc9..71b111d65f 100644
 --- a/apps/mobile/src/features/threads/ThreadDetailScreen.tsx
 +++ b/apps/mobile/src/features/threads/ThreadDetailScreen.tsx
-@@ -196,6 +196,7 @@ import { PendingApprovalCard } from "./PendingApprovalCard";
+@@ -205,6 +205,7 @@ import { PendingApprovalCard } from "./PendingApprovalCard";
  import { ComposerErrorNotice } from "./ComposerErrorNotice";
  import { ManagedRuntimeModeNotice } from "./ManagedRuntimeModeNotice";
  import { FreshSessionNotice } from "./FreshSessionNotice";
@@ -263,7 +263,7 @@ index fff1e04343..923353b5d2 100644
  import { ComposerFeedback } from "./ComposerFeedback";
  import { ComposerUsageLimits } from "./ComposerUsageLimits";
  import { PendingUserInputCard } from "./PendingUserInputCard";
-@@ -1828,6 +1829,12 @@ function ThreadDetailBody(
+@@ -1935,6 +1936,12 @@ function ThreadDetailBody(
                      {freshSessionAvailable ? (
                        <FreshSessionNotice threadKey={selectedThreadKey} />
                      ) : null}
@@ -277,10 +277,10 @@ index fff1e04343..923353b5d2 100644
                        <ManagedRuntimeModeNotice
                          threadKey={selectedThreadKey}
 diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
-index bf72265eec..a5278db43a 100644
+index 392f6a4346..f28df65c1d 100644
 --- a/apps/mobile/src/i18n/translations/de.json
 +++ b/apps/mobile/src/i18n/translations/de.json
-@@ -11991,6 +11991,10 @@
+@@ -12115,6 +12115,10 @@
    ],
    "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
    "3df28e6504fad0c4": "Verwende den Filter oben, um eine verbundene Umgebung auszuwählen.",
@@ -291,7 +291,7 @@ index bf72265eec..a5278db43a 100644
    "5debd2174f396089": "Ausgewählte Projekt-Checkouts verwenden unterschiedliche Werte",
    "2e07ac73a545eb58": "Ausgewählte Umgebungen verwenden unterschiedliche Werte",
    "3c65f5fcf5915911": "Gemischt",
-@@ -12511,6 +12515,14 @@
+@@ -12618,6 +12622,14 @@
      },
      " wird geklont"
    ],
@@ -307,10 +307,10 @@ index bf72265eec..a5278db43a 100644
    "5775e5e751d0b204": "Gib einen Pfad relativ zum Arbeitsbereich des Threads ein. Eine bereits vorhandene Datei unter diesem Pfad wird ersetzt.",
    "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
-index 5e025d4c76..a84f82a5c3 100644
+index 5e7c79c3f3..2679d599c4 100644
 --- a/apps/mobile/src/i18n/translations/en.json
 +++ b/apps/mobile/src/i18n/translations/en.json
-@@ -11775,6 +11775,10 @@
+@@ -11899,6 +11899,10 @@
    ],
    "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
    "3df28e6504fad0c4": "Use the filter above to select a connected environment.",
@@ -321,7 +321,7 @@ index 5e025d4c76..a84f82a5c3 100644
    "5debd2174f396089": "Selected project checkouts use different values",
    "2e07ac73a545eb58": "Selected environments use different values",
    "3c65f5fcf5915911": "Mixed",
-@@ -12287,6 +12291,14 @@
+@@ -12394,6 +12398,14 @@
        "v": "v"
      }
    ],
@@ -337,10 +337,10 @@ index 5e025d4c76..a84f82a5c3 100644
    "5775e5e751d0b204": "Enter a path relative to the thread's workspace. A file already at that path is replaced.",
    "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
-index 9f6334647a..56718aa752 100644
+index ab20b3dce7..5cde8103de 100644
 --- a/apps/mobile/src/i18n/translations/es.json
 +++ b/apps/mobile/src/i18n/translations/es.json
-@@ -11970,6 +11970,10 @@
+@@ -12094,6 +12094,10 @@
    ],
    "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
    "3df28e6504fad0c4": "Usa el filtro de arriba para seleccionar un entorno conectado.",
@@ -351,7 +351,7 @@ index 9f6334647a..56718aa752 100644
    "5debd2174f396089": "Los checkouts de proyecto seleccionados usan valores distintos",
    "2e07ac73a545eb58": "Los entornos seleccionados usan valores distintos",
    "3c65f5fcf5915911": "Mixto",
-@@ -12488,6 +12492,14 @@
+@@ -12595,6 +12599,14 @@
        "v": "v"
      }
    ],
@@ -367,10 +367,10 @@ index 9f6334647a..56718aa752 100644
    "5775e5e751d0b204": "Introduce una ruta relativa al espacio de trabajo del hilo. Si ya hay un archivo en esa ruta, se reemplaza.",
    "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
-index b926d86304..c3a067e4b2 100644
+index 0aab425b20..de92f2d135 100644
 --- a/apps/mobile/src/i18n/translations/fr.json
 +++ b/apps/mobile/src/i18n/translations/fr.json
-@@ -12020,6 +12020,10 @@
+@@ -12144,6 +12144,10 @@
    ],
    "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
    "3df28e6504fad0c4": "Utilisez le filtre ci-dessus pour sélectionner un environnement connecté.",
@@ -381,7 +381,7 @@ index b926d86304..c3a067e4b2 100644
    "5debd2174f396089": "Les checkouts de projet sélectionnés utilisent des valeurs différentes",
    "2e07ac73a545eb58": "Les environnements sélectionnés utilisent des valeurs différentes",
    "3c65f5fcf5915911": "Mixte",
-@@ -12535,6 +12539,14 @@
+@@ -12642,6 +12646,14 @@
        "v": "v"
      }
    ],
@@ -397,10 +397,10 @@ index b926d86304..c3a067e4b2 100644
    "5775e5e751d0b204": "Saisissez un chemin relatif à l’espace de travail du fil. Un fichier existant à ce chemin sera remplacé.",
    "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
-index f55790dd86..fc436036d0 100644
+index 9ad20282ba..defa473e9c 100644
 --- a/apps/mobile/src/i18n/translations/ja.json
 +++ b/apps/mobile/src/i18n/translations/ja.json
-@@ -11326,6 +11326,10 @@
+@@ -11443,6 +11443,10 @@
    ],
    "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
    "3df28e6504fad0c4": "上のフィルターで接続済みの環境を選択してください。",
@@ -411,7 +411,7 @@ index f55790dd86..fc436036d0 100644
    "5debd2174f396089": "選択したプロジェクトのチェックアウトで値が異なります",
    "2e07ac73a545eb58": "選択した環境で値が異なります",
    "3c65f5fcf5915911": "混在",
-@@ -11823,6 +11827,14 @@
+@@ -11923,6 +11927,14 @@
      },
      " をクローン中"
    ],
@@ -427,10 +427,10 @@ index f55790dd86..fc436036d0 100644
    "5775e5e751d0b204": "スレッドのワークスペースからの相対パスを入力してください。そのパスに既存のファイルがある場合は置き換えられます。",
    "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
-index 148f5351d4..51ef68da34 100644
+index 8b4cac32dd..2c1ead2d58 100644
 --- a/apps/mobile/src/i18n/translations/ko.json
 +++ b/apps/mobile/src/i18n/translations/ko.json
-@@ -11233,6 +11233,10 @@
+@@ -11354,6 +11354,10 @@
    ],
    "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
    "3df28e6504fad0c4": "위 필터를 사용해 연결된 환경을 선택하세요.",
@@ -441,7 +441,7 @@ index 148f5351d4..51ef68da34 100644
    "5debd2174f396089": "선택한 프로젝트 체크아웃의 값이 서로 다릅니다",
    "2e07ac73a545eb58": "선택한 환경의 값이 서로 다릅니다",
    "3c65f5fcf5915911": "혼합",
-@@ -11727,6 +11731,14 @@
+@@ -11831,6 +11835,14 @@
      },
      " 복제 중"
    ],
@@ -457,10 +457,10 @@ index 148f5351d4..51ef68da34 100644
    "5775e5e751d0b204": "스레드 작업 영역 기준의 상대 경로를 입력하세요. 해당 경로에 이미 파일이 있으면 바뀝니다.",
    "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/pl.json b/apps/mobile/src/i18n/translations/pl.json
-index 16745c152c..384cf85eb7 100644
+index 42ae55c68e..994225eef9 100644
 --- a/apps/mobile/src/i18n/translations/pl.json
 +++ b/apps/mobile/src/i18n/translations/pl.json
-@@ -12958,6 +12958,10 @@
+@@ -13096,6 +13096,10 @@
    ],
    "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
    "3df28e6504fad0c4": "Użyj filtru powyżej, aby wybrać połączone środowisko.",
@@ -471,7 +471,7 @@ index 16745c152c..384cf85eb7 100644
    "5debd2174f396089": "Wybrane checkouty projektu używają różnych wartości",
    "2e07ac73a545eb58": "Wybrane środowiska używają różnych wartości",
    "3c65f5fcf5915911": "Mieszane",
-@@ -13476,6 +13480,14 @@
+@@ -13597,6 +13601,14 @@
        "v": "v"
      }
    ],
@@ -487,10 +487,10 @@ index 16745c152c..384cf85eb7 100644
    "5775e5e751d0b204": "Podaj ścieżkę względną względem obszaru roboczego wątku. Plik istniejący pod tą ścieżką zostanie zastąpiony.",
    "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
-index bedc410980..f470408cce 100644
+index ec38b7c3f6..b38e9f4e3f 100644
 --- a/apps/mobile/src/i18n/translations/pt-BR.json
 +++ b/apps/mobile/src/i18n/translations/pt-BR.json
-@@ -11949,6 +11949,10 @@
+@@ -12073,6 +12073,10 @@
    ],
    "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
    "3df28e6504fad0c4": "Use o filtro acima para selecionar um ambiente conectado.",
@@ -501,7 +501,7 @@ index bedc410980..f470408cce 100644
    "5debd2174f396089": "Os checkouts de projeto selecionados usam valores diferentes",
    "2e07ac73a545eb58": "Os ambientes selecionados usam valores diferentes",
    "3c65f5fcf5915911": "Misto",
-@@ -12468,6 +12472,14 @@
+@@ -12575,6 +12579,14 @@
        "v": "v"
      }
    ],
@@ -517,10 +517,10 @@ index bedc410980..f470408cce 100644
    "5775e5e751d0b204": "Informe um caminho relativo ao workspace da thread. Um arquivo que já esteja nesse caminho será substituído.",
    "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
-index 4d289f8eea..d7f4429120 100644
+index 3ab18106dd..fd3c39aeee 100644
 --- a/apps/mobile/src/i18n/translations/ru.json
 +++ b/apps/mobile/src/i18n/translations/ru.json
-@@ -12730,6 +12730,10 @@
+@@ -12868,6 +12868,10 @@
    ],
    "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
    "3df28e6504fad0c4": "Выберите подключённое окружение в фильтре выше.",
@@ -531,7 +531,7 @@ index 4d289f8eea..d7f4429120 100644
    "5debd2174f396089": "В выбранных копиях проекта разные значения",
    "2e07ac73a545eb58": "В выбранных окружениях разные значения",
    "3c65f5fcf5915911": "Разные",
-@@ -13271,6 +13275,14 @@
+@@ -13392,6 +13396,14 @@
        "v": "v"
      }
    ],
@@ -547,10 +547,10 @@ index 4d289f8eea..d7f4429120 100644
    "5775e5e751d0b204": "Введите путь относительно рабочей области треда. Существующий файл по этому пути будет заменён.",
    "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
-index 8c2949878e..6d9979dd7a 100644
+index 59fc0c6f52..ee709c9c50 100644
 --- a/apps/mobile/src/i18n/translations/sv.json
 +++ b/apps/mobile/src/i18n/translations/sv.json
-@@ -11870,6 +11870,10 @@
+@@ -11994,6 +11994,10 @@
    ],
    "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
    "3df28e6504fad0c4": "Använd filtret ovan för att välja en ansluten miljö.",
@@ -561,7 +561,7 @@ index 8c2949878e..6d9979dd7a 100644
    "5debd2174f396089": "Valda projektutcheckningar använder olika värden",
    "2e07ac73a545eb58": "Valda miljöer använder olika värden",
    "3c65f5fcf5915911": "Blandat",
-@@ -12385,6 +12389,14 @@
+@@ -12492,6 +12496,14 @@
        "v": "v"
      }
    ],
@@ -577,10 +577,10 @@ index 8c2949878e..6d9979dd7a 100644
    "5775e5e751d0b204": "Ange en sökväg relativt trådens arbetsyta. En fil som redan finns på den sökvägen ersätts.",
    "a4c719dc1000e7a4": [
 diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
-index 12acc4e509..8ae54fe0fc 100644
+index 36260105a8..04ec7db4e5 100644
 --- a/apps/mobile/src/i18n/translations/zh.json
 +++ b/apps/mobile/src/i18n/translations/zh.json
-@@ -10949,6 +10949,10 @@
+@@ -11070,6 +11070,10 @@
    ],
    "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
    "3df28e6504fad0c4": "使用上方的筛选选择一个已连接的环境。",
@@ -591,7 +591,7 @@ index 12acc4e509..8ae54fe0fc 100644
    "5debd2174f396089": "所选项目工作副本使用的值不同",
    "2e07ac73a545eb58": "所选环境使用的值不同",
    "3c65f5fcf5915911": "各不相同",
-@@ -11440,6 +11444,14 @@
+@@ -11544,6 +11548,14 @@
        "v": "v"
      }
    ],
@@ -607,5 +607,5 @@ index 12acc4e509..8ae54fe0fc 100644
    "5775e5e751d0b204": "输入相对于会话工作区的路径。该路径下已有的文件将被替换。",
    "a4c719dc1000e7a4": [
 -- 
-2.56.0
+2.56.1
 
