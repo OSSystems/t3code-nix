@@ -63,6 +63,7 @@ let
     ./patches/0013-feat-choose-the-flake-dev-shell-a-project-s-direnv-e.patch
     ./patches/0014-feat-server-the-host-can-manage-the-agents-memory.patch
     ./patches/0015-fix-server-agents-get-the-.envrc-PATH-after-the-serv.patch
+    ./patches/0016-fix-desktop-show-the-themed-application-menu-on-a-lo.patch
   ];
 
   captureHelpers = lib.genAttrs [ "kde" "hyprland" ] (
