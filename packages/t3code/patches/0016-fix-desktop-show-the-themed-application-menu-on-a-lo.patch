@@ -1,0 +1,258 @@
+From fc31f60387bd5f7e4acdeb69331ccf327c989f88 Mon Sep 17 00:00:00 2001
+From: Otavio Salvador <otavio@ossystems.tech>
+Date: Sat, 12 Dec 2026 18:08:34 -0300
+Subject: [PATCH 16/16] fix(desktop): show the themed application menu on a
+ lone Alt tap
+
+Use the current Electron menu for labels and actions. Keep the native popup
+available when the page cannot respond so users can restore the bundled frontend.
+
+Cancel a pending Alt tap if a shortcut only delivers a repeat or release.
+
+(cherry picked from commit 9e1792d72f16b7d6a6f5fe1b9fa03d1322a3cae4)
+---
+ apps/desktop/src/ipc/channels.ts           |  1 +
+ apps/desktop/src/preload.ts                | 15 +++++
+ apps/desktop/src/window/AltMenu.ts         | 68 ++++++++++++++++++++++
+ apps/desktop/src/window/AltMenuTap.test.ts | 13 +++++
+ apps/desktop/src/window/AltMenuTap.ts      |  6 +-
+ apps/desktop/src/window/DesktopWindow.ts   | 16 ++---
+ apps/web/src/appInit.tsx                   |  4 ++
+ packages/contracts/src/ipc.ts              |  3 +
+ 8 files changed, 114 insertions(+), 12 deletions(-)
+ create mode 100644 apps/desktop/src/window/AltMenu.ts
+
+diff --git a/apps/desktop/src/ipc/channels.ts b/apps/desktop/src/ipc/channels.ts
+index a6834c18615..d97921fdea9 100644
+--- a/apps/desktop/src/ipc/channels.ts
++++ b/apps/desktop/src/ipc/channels.ts
+@@ -10,6 +10,7 @@ export const READ_MEDIA_CHANNEL = "desktop:read-media";
+ export const WRITE_CLIPBOARD_PNG_CHANNEL = "desktop:write-clipboard-png";
+ export const OPEN_SYSTEM_SETTINGS_CHANNEL = "desktop:open-system-settings";
+ export const PROBE_REMOTE_EDITORS_CHANNEL = "desktop:probe-remote-editors";
++export const ALT_MENU_CHANNEL = "desktop:alt-menu";
+ export const MENU_ACTION_CHANNEL = "desktop:menu-action";
+ export const PASTE_AS_TEXT_CHANNEL = "desktop:paste-as-text";
+ export const REVEAL_WINDOW_CHANNEL = "desktop:reveal-window";
+diff --git a/apps/desktop/src/preload.ts b/apps/desktop/src/preload.ts
+index 672644af4b2..ccd09087f16 100644
+--- a/apps/desktop/src/preload.ts
++++ b/apps/desktop/src/preload.ts
+@@ -1,4 +1,5 @@
+ import type {
++  ContextMenuItem,
+   DesktopBridge,
+   DesktopPreviewAnnotationVoiceEvent,
+   DesktopPreviewFindResultEvent,
+@@ -300,6 +301,20 @@ contextBridge.exposeInMainWorld("desktopBridge", {
+   probeRemoteEditors: () => ipcRenderer.invoke(IpcChannels.PROBE_REMOTE_EDITORS_CHANNEL, undefined),
+   pasteAsText: (threadPopoutName) =>
+     ipcRenderer.invoke(IpcChannels.PASTE_AS_TEXT_CHANNEL, threadPopoutName),
++  onAltMenu: (listener) => {
++    const handle = (event: Electron.IpcRendererEvent) => {
++      const port = event.ports[0];
++      if (!port) return;
++      port.onmessage = ({ data }: MessageEvent<{ items: ContextMenuItem[]; y: number }>) => {
++        void listener(data.items, data.y).then((id) => port.postMessage(id));
++      };
++      port.postMessage(null);
++    };
++    ipcRenderer.on(IpcChannels.ALT_MENU_CHANNEL, handle);
++    return () => {
++      ipcRenderer.removeListener(IpcChannels.ALT_MENU_CHANNEL, handle);
++    };
++  },
+   onMenuAction: (listener) => {
+     const wrappedListener = (_event: Electron.IpcRendererEvent, action: unknown) => {
+       if (typeof action !== "string") return;
+diff --git a/apps/desktop/src/window/AltMenu.ts b/apps/desktop/src/window/AltMenu.ts
+new file mode 100644
+index 00000000000..3481955e013
+--- /dev/null
++++ b/apps/desktop/src/window/AltMenu.ts
+@@ -0,0 +1,68 @@
++import type { ContextMenuItem } from "@t3tools/contracts";
++import { Menu, MessageChannelMain, type BrowserWindow } from "electron";
++
++import { ALT_MENU_CHANNEL } from "../ipc/channels.ts";
++
++function menuItems(menu: Menu, commands: Map<string, Electron.MenuItem>): ContextMenuItem[] {
++  const items: ContextMenuItem[] = [];
++  let separatorBefore = false;
++  for (const item of menu.items) {
++    if (!item.visible) continue;
++    if (item.type === "separator") {
++      separatorBefore = true;
++      continue;
++    }
++    const id = String(item.commandId);
++    if (item.enabled && !item.submenu) commands.set(id, item);
++    const shortcut = item.accelerator?.replace(/CommandOrControl|CmdOrCtrl/, "Ctrl");
++    items.push({
++      id,
++      label: item.label.replaceAll("&&", "&"),
++      disabled: !item.enabled,
++      separatorBefore,
++      ...(shortcut && { detail: shortcut }),
++      ...(item.submenu && { children: menuItems(item.submenu, commands) }),
++    });
++    separatorBefore = false;
++  }
++  return items;
++}
++
++export function openAltMenu(window: BrowserWindow, y: number) {
++  const menu = Menu.getApplicationMenu();
++  if (!menu || window.isDestroyed()) return;
++  const contents = window.webContents;
++  const native = () => menu.popup({ window, x: 0, y });
++  if (!contents.isFocused() || contents.isCrashed()) {
++    native();
++    return;
++  }
++
++  // Wait for the page before sending the menu. A stalled page must still let the
++  // user restore the bundled frontend, without opening a second menu on recovery.
++  const { port1, port2 } = new MessageChannelMain();
++  // oxlint-disable-next-line effecttsgo/global-timers -- The native menu deadline runs in Electron input callbacks outside Effect fibers.
++  const timeout = setTimeout(() => {
++    port1.close();
++    if (!window.isDestroyed() && window.isFocused()) native();
++  }, 300);
++  port1.once("message", () => {
++    clearTimeout(timeout);
++    if (window.isDestroyed() || !window.isFocused()) {
++      port1.close();
++      return;
++    }
++    const commands = new Map<string, Electron.MenuItem>();
++    port1.once("message", ({ data }) => {
++      port1.close();
++      if (window.isDestroyed() || !window.isFocused() || typeof data !== "string") return;
++      const item = commands.get(data);
++      if (item?.enabled && item.visible && Menu.getApplicationMenu() === menu) {
++        item.click({}, window, contents);
++      }
++    });
++    port1.postMessage({ items: menuItems(menu, commands), y: y / contents.getZoomFactor() });
++  });
++  port1.start();
++  contents.postMessage(ALT_MENU_CHANNEL, null, [port2]);
++}
+diff --git a/apps/desktop/src/window/AltMenuTap.test.ts b/apps/desktop/src/window/AltMenuTap.test.ts
+index f5929016036..c92618a47e6 100644
+--- a/apps/desktop/src/window/AltMenuTap.test.ts
++++ b/apps/desktop/src/window/AltMenuTap.test.ts
+@@ -39,6 +39,19 @@ describe("makeAltMenuTap", () => {
+     expect(open).not.toHaveBeenCalled();
+   });
+ 
++  it("ignores Alt shortcuts even when the other key's initial press was missed", () => {
++    const open = press(
++      key("keyDown", "Alt", "AltLeft"),
++      key("keyUp", "f", "KeyF"),
++      key("keyUp", "Alt", "AltLeft"),
++      key("keyDown", "Alt", "AltLeft"),
++      key("keyDown", "f", "KeyF", true),
++      key("keyUp", "Alt", "AltLeft"),
++      key("keyUp", "f", "KeyF"),
++    );
++    expect(open).not.toHaveBeenCalled();
++  });
++
+   it("does not open when another key was already held", () => {
+     const open = press(
+       key("keyDown", "f", "KeyF"),
+diff --git a/apps/desktop/src/window/AltMenuTap.ts b/apps/desktop/src/window/AltMenuTap.ts
+index 37e88403d02..6bcc90a9375 100644
+--- a/apps/desktop/src/window/AltMenuTap.ts
++++ b/apps/desktop/src/window/AltMenuTap.ts
+@@ -15,10 +15,12 @@ export function makeAltMenuTap(open: () => void) {
+   let armedCode: string | null = null;
+   return {
+     onKey(input: AltMenuKeyInput) {
++      const modified = input.control || input.shift || input.meta;
++      // A shortcut can consume the initial keydown, leaving only a repeat or release.
++      if (input.code !== armedCode || modified) armedCode = null;
+       if (input.type === "keyDown") {
+         if (input.isAutoRepeat) return;
+-        const loneAlt =
+-          input.key === "Alt" && held.size === 0 && !input.control && !input.shift && !input.meta;
++        const loneAlt = input.key === "Alt" && held.size === 0 && !modified;
+         armedCode = loneAlt ? input.code : null;
+         held.add(input.code);
+         return;
+diff --git a/apps/desktop/src/window/DesktopWindow.ts b/apps/desktop/src/window/DesktopWindow.ts
+index 5bb0fe65870..506c5252653 100644
+--- a/apps/desktop/src/window/DesktopWindow.ts
++++ b/apps/desktop/src/window/DesktopWindow.ts
+@@ -48,6 +48,7 @@ import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
+ import * as ElectronApp from "../electron/ElectronApp.ts";
+ import { m } from "../i18n/messages.ts";
+ import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
++import { openAltMenu } from "./AltMenu.ts";
+ import { makeAltMenuTap } from "./AltMenuTap.ts";
+ import { makeQuitShortcutHandler } from "./QuitHold.ts";
+ import { copyContextMenuImage } from "./ContextMenuImage.ts";
+@@ -944,17 +945,12 @@ export const make = Effect.gen(function* () {
+     const altMenuTap =
+       environment.platform === "darwin"
+         ? undefined
+-        : makeAltMenuTap(() => {
+-            if (window.isDestroyed()) return;
+-            Electron.Menu.getApplicationMenu()?.popup({
++        : makeAltMenuTap(() =>
++            openAltMenu(
+               window,
+-              x: 0,
+-              y:
+-                environment.platform === "win32"
+-                  ? WINDOWS_TITLEBAR_HEIGHT
+-                  : WORKSPACE_TOPBAR_HEIGHT,
+-            });
+-          });
++              environment.platform === "win32" ? WINDOWS_TITLEBAR_HEIGHT : WORKSPACE_TOPBAR_HEIGHT,
++            ),
++          );
+     if (altMenuTap) {
+       window.on("blur", altMenuTap.reset);
+       // A focused Browser page receives the keys instead of the app page.
+diff --git a/apps/web/src/appInit.tsx b/apps/web/src/appInit.tsx
+index a8c1dae0887..703fc8ec6f7 100644
+--- a/apps/web/src/appInit.tsx
++++ b/apps/web/src/appInit.tsx
+@@ -53,6 +53,7 @@ import {
+ } from "./hooks/useSettings";
+ import { syncBrowserChromeTheme } from "./hooks/useTheme";
+ import { startThreadVisitedMigration } from "./hooks/useThreadVisitedMigration";
++import { showContextMenuFallback } from "./contextMenuFallback";
+ import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
+ import { syncDocumentPinchZoomAttribute } from "./lib/pinchZoom";
+ import {
+@@ -287,6 +288,9 @@ export function startAppServices(): AppRouter {
+   if (isElectron) {
+     syncDocumentElectronPlatformClasses(navigator.platform);
+     syncDocumentWindowControlsOverlayClass();
++    window.desktopBridge?.onAltMenu?.((items, y) =>
++      showContextMenuFallback(items, { x: 0, y }, "keyboard"),
++    );
+   }
+ 
+   syncDocumentPinchZoomAttribute();
+diff --git a/packages/contracts/src/ipc.ts b/packages/contracts/src/ipc.ts
+index 8a612b69f7b..906d69c8437 100644
+--- a/packages/contracts/src/ipc.ts
++++ b/packages/contracts/src/ipc.ts
+@@ -1249,6 +1249,9 @@ export interface DesktopBridge {
+    * `threadPopoutName`. Does nothing when another window has the keyboard by then.
+    */
+   pasteAsText: (threadPopoutName?: string) => Promise<void>;
++  onAltMenu?: (
++    listener: (items: readonly ContextMenuItem[], y: number) => Promise<string | null>,
++  ) => () => void;
+   onMenuAction: (listener: (action: string) => void) => () => void;
+   onSnapShotEvent: (listener: (event: DesktopSnapShotEvent) => void) => () => void;
+   onQuitShortcut: (listener: (event: QuitShortcutHintEvent) => void) => () => void;
+-- 
+2.56.1
+
