@@ -1,4 +1,4 @@
-From 4484236a7c43ea4059a2f1cecfeb51a56dd78a79 Mon Sep 17 00:00:00 2001
+From 87f368d41d7b73c2bcf96d9e733df21f12aecf63 Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sat, 5 Dec 2026 10:02:14 -0300
 Subject: [PATCH 15/15] fix(server): agents get the .envrc PATH after the
@@ -19,7 +19,7 @@ entries that the provider PATH does not have in front of it.
  2 files changed, 36 insertions(+), 4 deletions(-)
 
 diff --git a/apps/server/src/provider/DirenvEnvironment.test.ts b/apps/server/src/provider/DirenvEnvironment.test.ts
-index 11d63fa3f3..78f5a1f864 100644
+index bc5b8d3ee92..bb35a800b3e 100644
 --- a/apps/server/src/provider/DirenvEnvironment.test.ts
 +++ b/apps/server/src/provider/DirenvEnvironment.test.ts
 @@ -345,6 +345,22 @@ describe("applyDirenvEnvironment", () => {
@@ -46,7 +46,7 @@ index 11d63fa3f3..78f5a1f864 100644
  
  describe("DirenvEnvironment.devShells", () => {
 diff --git a/packages/provider-core/src/server/direnvEnvironment.ts b/packages/provider-core/src/server/direnvEnvironment.ts
-index 87f5ae1025..278b4ffff0 100644
+index 87f5ae10252..278b4ffff00 100644
 --- a/packages/provider-core/src/server/direnvEnvironment.ts
 +++ b/packages/provider-core/src/server/direnvEnvironment.ts
 @@ -4,10 +4,8 @@ import type { ThreadId } from "@t3tools/contracts";

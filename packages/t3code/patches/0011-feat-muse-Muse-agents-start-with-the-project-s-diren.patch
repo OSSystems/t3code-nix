@@ -1,4 +1,4 @@
-From d1e41ca634e6d766bc8094a5f415ac0b4440315a Mon Sep 17 00:00:00 2001
+From 9581985db0c5af23be8f6278837c0406e4446a6d Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.com.br>
 Date: Fri, 30 Oct 2026 09:10:55 -0300
 Subject: [PATCH 11/15] feat(muse): Muse agents start with the project's direnv
@@ -11,7 +11,7 @@ thread's direnv environment, so tools a project provides through its .envrc were
  1 file changed, 2 insertions(+), 1 deletion(-)
 
 diff --git a/packages/provider-muse/src/server/adapter.ts b/packages/provider-muse/src/server/adapter.ts
-index 1923428a7f..5b2541eebf 100644
+index a5bbe4c65e1..262bf93b694 100644
 --- a/packages/provider-muse/src/server/adapter.ts
 +++ b/packages/provider-muse/src/server/adapter.ts
 @@ -40,6 +40,7 @@ import * as Semaphore from "effect/Semaphore";
@@ -22,7 +22,7 @@ index 1923428a7f..5b2541eebf 100644
  import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
  import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
  import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-@@ -1796,7 +1797,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
+@@ -1798,7 +1799,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
          const mcpSession = yield* mcpSessions.read(input.threadId);
          const environment = McpProviderSession.withAgentDeviceEnvironment(
            {
