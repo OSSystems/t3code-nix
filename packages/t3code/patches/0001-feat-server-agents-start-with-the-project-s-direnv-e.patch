@@ -1,4 +1,4 @@
-From 3e8cad049e3da91b97b8382090e27a166eeb55d0 Mon Sep 17 00:00:00 2001
+From 1b04c5f17b2c7306adc66c1b71f6dc86acd3e43c Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 08:59:41 -0300
 Subject: [PATCH 01/15] feat(server): agents start with the project's direnv
@@ -42,10 +42,8 @@ by default and can be turned off per environment or project with "Load direnv en
  .../Adapters/ClaudeAdapterV2.ts               |   6 +-
  .../Adapters/CodexAdapterV2.ts                |   6 +-
  .../src/orchestration-v2/EffectWorker.test.ts |   1 +
- .../ProviderSessionManager.test.ts            | 165 ++++++++++++
+ .../ProviderSessionManager.test.ts            | 164 ++++++++++++
  .../ProviderSessionManager.ts                 | 151 ++++++++++-
- .../ProviderTurnControlService.test.ts        |   1 +
- .../ProviderTurnStartService.test.ts          |   1 +
  .../ProviderTurnStartService.ts               |  44 ++++
  apps/server/src/processRunner.ts              |   4 +-
  .../src/provider/DirenvEnvironment.test.ts    | 236 ++++++++++++++++++
@@ -82,14 +80,14 @@ by default and can be turned off per environment or project with "Load direnv en
  .../src/server/direnvEnvironment.ts           |  53 ++++
  .../provider-opencode/src/server/adapter.ts   |   6 +-
  packages/provider-pi/src/server/adapter.ts    |   6 +-
- 57 files changed, 1310 insertions(+), 17 deletions(-)
+ 55 files changed, 1307 insertions(+), 17 deletions(-)
  create mode 100644 apps/server/src/provider/DirenvEnvironment.test.ts
  create mode 100644 apps/server/src/provider/DirenvEnvironment.ts
  create mode 100644 packages/contracts/src/projectEnvironment.ts
  create mode 100644 packages/provider-core/src/server/direnvEnvironment.ts
 
 diff --git a/apps/mobile/src/features/threads/thread-work-log.tsx b/apps/mobile/src/features/threads/thread-work-log.tsx
-index 9e68ac2266..15074a7e56 100644
+index 8c1f727906c..9266909ee08 100644
 --- a/apps/mobile/src/features/threads/thread-work-log.tsx
 +++ b/apps/mobile/src/features/threads/thread-work-log.tsx
 @@ -37,6 +37,7 @@ import {
@@ -100,7 +98,7 @@ index 9e68ac2266..15074a7e56 100644
    type ColorValue,
    Pressable,
    ScrollView,
-@@ -995,6 +996,55 @@ function ThreadReadWorkLogLink(props: {
+@@ -999,6 +1000,55 @@ function ThreadReadWorkLogLink(props: {
    );
  }
  
@@ -156,7 +154,7 @@ index 9e68ac2266..15074a7e56 100644
  const ThreadWorkLogRow = function ThreadWorkLogRow(
    props: Omit<
      ThreadWorkLogProps,
-@@ -1405,6 +1455,14 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
+@@ -1421,6 +1471,14 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
          )}
  
          <View className="shrink-0 flex-row items-center gap-px">
@@ -172,10 +170,10 @@ index 9e68ac2266..15074a7e56 100644
              <Text className="pr-1 font-t3-medium text-3xs text-adaptive-emerald-600-400">
                <T>Copied</T>
 diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
-index 5eb8b73370..118225c99c 100644
+index 02d3bf9a07e..d79957b79cb 100644
 --- a/apps/mobile/src/i18n/translations/de.json
 +++ b/apps/mobile/src/i18n/translations/de.json
-@@ -13018,6 +13018,11 @@
+@@ -13075,6 +13075,11 @@
    "e42976095384db57": [["label"], ", ", ["summary"]],
    "ae34c537dfc5679e": "Vom Anbieter verwalteter Agent",
    "dcdf040dcbb09692": "Vorbereitung des Arbeitsbereichs wiederholen",
@@ -188,10 +186,10 @@ index 5eb8b73370..118225c99c 100644
    "7d74a624fd65f8a2": "Lange drücken zum Kopieren.",
    "8657b4fbc05cc08e": "Google-Konto bestätigen",
 diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
-index 1f5c21ee41..b53f12b5b1 100644
+index cac24840546..79b02ce2749 100644
 --- a/apps/mobile/src/i18n/translations/en.json
 +++ b/apps/mobile/src/i18n/translations/en.json
-@@ -12768,6 +12768,11 @@
+@@ -12825,6 +12825,11 @@
    "e42976095384db57": [["label"], ", ", ["summary"]],
    "ae34c537dfc5679e": "Provider-managed agent",
    "dcdf040dcbb09692": "Retry workspace preparation",
@@ -204,10 +202,10 @@ index 1f5c21ee41..b53f12b5b1 100644
    "7d74a624fd65f8a2": "Long press to copy.",
    "8657b4fbc05cc08e": "Verify Google account",
 diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
-index 5b18255614..9f705f9510 100644
+index 935a26c3580..e47f0015223 100644
 --- a/apps/mobile/src/i18n/translations/es.json
 +++ b/apps/mobile/src/i18n/translations/es.json
-@@ -12974,6 +12974,11 @@
+@@ -13031,6 +13031,11 @@
    "e42976095384db57": [["label"], ", ", ["summary"]],
    "ae34c537dfc5679e": "Agente gestionado por el proveedor",
    "dcdf040dcbb09692": "Reintentar la preparación del espacio de trabajo",
@@ -220,10 +218,10 @@ index 5b18255614..9f705f9510 100644
    "7d74a624fd65f8a2": "Mantén pulsado para copiar.",
    "8657b4fbc05cc08e": "Verificar cuenta de Google",
 diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
-index 1745976b01..dd1480feb3 100644
+index 0c825463707..8fc359febff 100644
 --- a/apps/mobile/src/i18n/translations/fr.json
 +++ b/apps/mobile/src/i18n/translations/fr.json
-@@ -13024,6 +13024,11 @@
+@@ -13081,6 +13081,11 @@
    "e42976095384db57": [["label"], ", ", ["summary"]],
    "ae34c537dfc5679e": "Agent géré par le fournisseur",
    "dcdf040dcbb09692": "Relancer la préparation de l’espace de travail",
@@ -236,10 +234,10 @@ index 1745976b01..dd1480feb3 100644
    "7d74a624fd65f8a2": "Appuyez longuement pour copier.",
    "8657b4fbc05cc08e": "Vérifier le compte Google",
 diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
-index 54d52c254f..78073dd9a3 100644
+index 932c57e55dc..6b28f8b9926 100644
 --- a/apps/mobile/src/i18n/translations/ja.json
 +++ b/apps/mobile/src/i18n/translations/ja.json
-@@ -12291,6 +12291,11 @@
+@@ -12343,6 +12343,11 @@
    "e42976095384db57": [["label"], "、", ["summary"]],
    "ae34c537dfc5679e": "プロバイダーが管理するエージェント",
    "dcdf040dcbb09692": "ワークスペースの準備を再試行",
@@ -252,10 +250,10 @@ index 54d52c254f..78073dd9a3 100644
    "7d74a624fd65f8a2": "長押しでコピーします。",
    "8657b4fbc05cc08e": "Google アカウントを確認",
 diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
-index bb2add8c28..3cca8c9aef 100644
+index 061b88bfe45..be5db6b2184 100644
 --- a/apps/mobile/src/i18n/translations/ko.json
 +++ b/apps/mobile/src/i18n/translations/ko.json
-@@ -12199,6 +12199,11 @@
+@@ -12250,6 +12250,11 @@
    "e42976095384db57": [["label"], ", ", ["summary"]],
    "ae34c537dfc5679e": "제공자가 관리하는 에이전트",
    "dcdf040dcbb09692": "작업 영역 준비 다시 시도",
@@ -268,10 +266,10 @@ index bb2add8c28..3cca8c9aef 100644
    "7d74a624fd65f8a2": "길게 눌러 복사합니다.",
    "8657b4fbc05cc08e": "Google 계정 확인",
 diff --git a/apps/mobile/src/i18n/translations/pl.json b/apps/mobile/src/i18n/translations/pl.json
-index 564ecb9088..4604c93913 100644
+index b9da6d35299..a660336bd7d 100644
 --- a/apps/mobile/src/i18n/translations/pl.json
 +++ b/apps/mobile/src/i18n/translations/pl.json
-@@ -14017,6 +14017,11 @@
+@@ -14086,6 +14086,11 @@
    "e42976095384db57": [["label"], ", ", ["summary"]],
    "ae34c537dfc5679e": "Agent zarządzany przez dostawcę",
    "dcdf040dcbb09692": "Ponów przygotowanie obszaru roboczego",
@@ -284,10 +282,10 @@ index 564ecb9088..4604c93913 100644
    "7d74a624fd65f8a2": "Przytrzymaj, aby skopiować.",
    "8657b4fbc05cc08e": "Zweryfikuj konto Google",
 diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
-index 9fe08c8470..afb47c0d7a 100644
+index 91b9615b395..7564f270565 100644
 --- a/apps/mobile/src/i18n/translations/pt-BR.json
 +++ b/apps/mobile/src/i18n/translations/pt-BR.json
-@@ -12963,6 +12963,11 @@
+@@ -13024,6 +13024,11 @@
    "e42976095384db57": [["label"], ", ", ["summary"]],
    "ae34c537dfc5679e": "Agente gerenciado pelo provedor",
    "dcdf040dcbb09692": "Tentar preparar o workspace novamente",
@@ -300,10 +298,10 @@ index 9fe08c8470..afb47c0d7a 100644
    "7d74a624fd65f8a2": "Mantenha pressionado para copiar.",
    "8657b4fbc05cc08e": "Verificar conta Google",
 diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
-index f6202da82f..0acb46a3d9 100644
+index dad81ab6d9e..ce2c7dd89c1 100644
 --- a/apps/mobile/src/i18n/translations/ru.json
 +++ b/apps/mobile/src/i18n/translations/ru.json
-@@ -13804,6 +13804,11 @@
+@@ -13865,6 +13865,11 @@
    "e42976095384db57": [["label"], ", ", ["summary"]],
    "ae34c537dfc5679e": "Агент под управлением провайдера",
    "dcdf040dcbb09692": "Повторить подготовку рабочей области",
@@ -316,10 +314,10 @@ index f6202da82f..0acb46a3d9 100644
    "7d74a624fd65f8a2": "Нажмите и удерживайте, чтобы скопировать.",
    "8657b4fbc05cc08e": "Подтвердить аккаунт Google",
 diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
-index 1c690b549e..e33edc6887 100644
+index 988e1d8b655..557f59c76ae 100644
 --- a/apps/mobile/src/i18n/translations/sv.json
 +++ b/apps/mobile/src/i18n/translations/sv.json
-@@ -12866,6 +12866,11 @@
+@@ -12914,6 +12914,11 @@
    "e42976095384db57": [["label"], ", ", ["summary"]],
    "ae34c537dfc5679e": "Leverantörshanterad agent",
    "dcdf040dcbb09692": "Försök förbereda arbetsytan igen",
@@ -332,10 +330,10 @@ index 1c690b549e..e33edc6887 100644
    "7d74a624fd65f8a2": "Tryck länge för att kopiera.",
    "8657b4fbc05cc08e": "Verifiera Google-konto",
 diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
-index 728b8f2f33..879c1e7a9a 100644
+index 23fb175297b..3952d8b142c 100644
 --- a/apps/mobile/src/i18n/translations/zh.json
 +++ b/apps/mobile/src/i18n/translations/zh.json
-@@ -11904,6 +11904,11 @@
+@@ -11956,6 +11956,11 @@
    "e42976095384db57": [["label"], "，", ["summary"]],
    "ae34c537dfc5679e": "由提供方管理的智能体",
    "dcdf040dcbb09692": "重试准备工作区",
@@ -348,7 +346,7 @@ index 728b8f2f33..879c1e7a9a 100644
    "7d74a624fd65f8a2": "长按以复制。",
    "8657b4fbc05cc08e": "验证 Google 账户",
 diff --git a/apps/server/src/auth/RpcAuthorization.ts b/apps/server/src/auth/RpcAuthorization.ts
-index 12f44c0740..db787a9aa7 100644
+index 12f44c07406..db787a9aa7b 100644
 --- a/apps/server/src/auth/RpcAuthorization.ts
 +++ b/apps/server/src/auth/RpcAuthorization.ts
 @@ -224,6 +224,7 @@ export const RPC_REQUIRED_SCOPES = {
@@ -360,7 +358,7 @@ index 12f44c0740..db787a9aa7 100644
    [WS_METHODS.vcsRefreshStatus]: AuthOrchestrationReadScope,
    [WS_METHODS.gitResolvePullRequest]: AuthOrchestrationReadScope,
 diff --git a/apps/server/src/observability/RpcInstrumentation.ts b/apps/server/src/observability/RpcInstrumentation.ts
-index 8158f5e96f..28829fd37a 100644
+index 8158f5e96fa..28829fd37a5 100644
 --- a/apps/server/src/observability/RpcInstrumentation.ts
 +++ b/apps/server/src/observability/RpcInstrumentation.ts
 @@ -208,6 +208,7 @@ const RPC_AGGREGATES = {
@@ -372,10 +370,10 @@ index 8158f5e96f..28829fd37a 100644
    [WS_METHODS.projectsCreateNew]: "orchestration",
    [WS_METHODS.projectsCreateFromThread]: "orchestration",
 diff --git a/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts b/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts
-index 14b519205e..389a947cb3 100644
+index d80b5b127df..c0599c57944 100644
 --- a/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts
 +++ b/apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts
-@@ -256,6 +256,7 @@ import {
+@@ -270,6 +270,7 @@ import {
  import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
  import { providerMessageTextWithAttachmentPaths } from "@t3tools/provider-core/server/attachmentPrompt";
  import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -383,7 +381,7 @@ index 14b519205e..389a947cb3 100644
  import {
    ProviderAdapterDriverCreateError,
    type ProviderAdapterDriverCreateInput,
-@@ -15013,7 +15014,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
+@@ -15424,7 +15425,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                !isDelegatedAppThread(turnInput.appThread) && (yield* promptSuggestionsEnabled),
              ...(sdkSettings === undefined ? {} : { sdkSettings }),
              environment: claudeQueryEnvironment(
@@ -396,10 +394,10 @@ index 14b519205e..389a947cb3 100644
                turnInput.appThread.lineage.relationshipToParent === "subagent"
                  ? yield* resolveSubagentPromptCacheTtl(turnInput.runtimePolicy.cwd)
 diff --git a/apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts b/apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts
-index c224a73989..0d00dbe375 100644
+index f8400c54670..1d2ad78f83d 100644
 --- a/apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts
 +++ b/apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts
-@@ -158,6 +158,7 @@ import {
+@@ -163,6 +163,7 @@ import {
    MCP_APP_RESOURCE_SCHEME,
  } from "@t3tools/shared/mcpApp";
  import { snapshotMcpApp } from "../../mcpApps/McpAppSnapshot.ts";
@@ -407,7 +405,7 @@ index c224a73989..0d00dbe375 100644
  import {
    ProviderAdapterDriverCreateError,
    type ProviderAdapterDriverCreateInput,
-@@ -2316,7 +2317,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
+@@ -2448,7 +2449,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
            providerSessionId: input.providerSessionId,
            runtimePolicy: input.runtimePolicy,
            settings: resolvedRuntime?.config ?? adapterOptions.settings,
@@ -417,53 +415,52 @@ index c224a73989..0d00dbe375 100644
 +            input.threadId,
 +          ),
          });
+         const backgroundCompactionEnabled = input.backgroundCompaction ?? Effect.succeed(false);
          const codexZone = codexTimeZone(resolvedRuntime?.environment ?? adapterOptions.environment);
-         const additionalContextByThread = yield* Ref.make(
 diff --git a/apps/server/src/orchestration-v2/EffectWorker.test.ts b/apps/server/src/orchestration-v2/EffectWorker.test.ts
-index a462387d57..785d8ee4a5 100644
+index 30e905dbf96..b16d3e7009e 100644
 --- a/apps/server/src/orchestration-v2/EffectWorker.test.ts
 +++ b/apps/server/src/orchestration-v2/EffectWorker.test.ts
-@@ -127,6 +127,7 @@ function layerExecutorFor(input: {
-         releaseUnlessBusy: () => Effect.succeed(true),
+@@ -128,6 +128,7 @@ function layerExecutorFor(input: {
          forgetLoadedProviderThread: () => Effect.void,
+         holdForTurnStart: (_input, effect) => effect,
          subscribePromptSuggestion: () => Stream.empty,
 +        takeProjectEnvironmentFailure: () => Effect.undefined,
        }),
      ),
      Layer.succeed(
 diff --git a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
-index 24dc0a6919..167ac0703a 100644
+index 175b02cb226..658711842f3 100644
 --- a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
 +++ b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
-@@ -42,6 +42,7 @@ import { TestClock } from "effect/testing";
+@@ -37,6 +37,7 @@ import { TestClock } from "effect/testing";
  import { HttpServer } from "effect/http";
  
  import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 +import * as DirenvEnvironment from "../provider/DirenvEnvironment.ts";
  import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
- import * as ProjectService from "../project/ProjectService.ts";
- import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-@@ -752,6 +753,7 @@ function layerTest(input: {
-   readonly projectServiceLayer?: Layer.Layer<ProjectService.ProjectService>;
+ import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
+ import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
+@@ -651,6 +652,7 @@ function layerTest(input: {
+   readonly serverSettingsLayer?: ReturnType<typeof ServerSettings.layerTest>;
    readonly installationGateLayer?: Layer.Layer<ProviderInstallationGate.ProviderInstallationGate>;
    readonly portDiscoveryLayer?: Layer.Layer<PortScanner.PortDiscovery>;
 +  readonly direnvLayer?: Layer.Layer<DirenvEnvironment.DirenvEnvironment>;
  }) {
    const layerConfiguredEventSink =
      input.flakyReleaseWrites !== undefined
-@@ -872,6 +874,7 @@ function layerTest(input: {
+@@ -779,6 +781,7 @@ function layerTest(input: {
            ...(input.serverSettingsLayer === undefined ? [] : [input.serverSettingsLayer]),
-           ...(input.projectServiceLayer === undefined ? [] : [input.projectServiceLayer]),
+           layerTestProjectService,
            ...(input.portDiscoveryLayer === undefined ? [] : [input.portDiscoveryLayer]),
 +          ...(input.direnvLayer === undefined ? [] : [input.direnvLayer]),
          ),
        ),
      ),
-@@ -5525,3 +5528,165 @@ it.effect(
+@@ -2303,3 +2306,164 @@ it.effect(
        );
      }),
  );
-+
 +/**
 + * Runs `body` against a manager whose direnv loads answer from `results` in
 + * order, recording each load's `previous` diff and the environment each
@@ -626,10 +623,10 @@ index 24dc0a6919..167ac0703a 100644
 +  }),
 +);
 diff --git a/apps/server/src/orchestration-v2/ProviderSessionManager.ts b/apps/server/src/orchestration-v2/ProviderSessionManager.ts
-index 007c010c48..2c6f550d9d 100644
+index 9ef840449fa..f03945dffab 100644
 --- a/apps/server/src/orchestration-v2/ProviderSessionManager.ts
 +++ b/apps/server/src/orchestration-v2/ProviderSessionManager.ts
-@@ -70,6 +70,7 @@ import {
+@@ -71,6 +71,7 @@ import {
    expandEnvironmentReferences,
  } from "../mcp/mcpEnvironmentReferences.ts";
  import { readLoginShellVariables } from "../os-jank.ts";
@@ -637,7 +634,7 @@ index 007c010c48..2c6f550d9d 100644
  import * as ServerSettings from "../serverSettings.ts";
  import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
  import * as EffectOutbox from "./EffectOutbox.ts";
-@@ -160,6 +161,7 @@ const delegatedTaskWillWake = (records: {
+@@ -161,6 +162,7 @@ const delegatedTaskWillWake = (records: {
  
  export const ProviderSessionReleaseReason = Schema.Literals([
    "idle_timeout",
@@ -645,7 +642,7 @@ index 007c010c48..2c6f550d9d 100644
    "runtime_error",
    "manual_shutdown",
    "server_shutdown",
-@@ -341,6 +343,14 @@ export interface ProviderSessionManagerV2Shape {
+@@ -354,6 +356,14 @@ export interface ProviderSessionManagerV2Shape {
    readonly subscribePromptSuggestion: (
      threadId: ThreadId,
    ) => Stream.Stream<OrchestrationV2PromptSuggestion>;
@@ -660,7 +657,7 @@ index 007c010c48..2c6f550d9d 100644
  }
  
  export class ProviderSessionManagerV2 extends Context.Service<
-@@ -372,6 +382,14 @@ interface LiveSessionEntry {
+@@ -382,6 +392,14 @@ interface LiveSessionEntry {
    readonly pinnedSinceMs: number | null;
    /** Keyed by native thread: a fresh session leaves the replaced one to unload on its own timer. */
    readonly idleThreadUnloads: ReadonlyMap<ProviderThreadId, IdleThreadUnload>;
@@ -675,10 +672,10 @@ index 007c010c48..2c6f550d9d 100644
  }
  
  interface IdleThreadUnload {
-@@ -645,6 +663,89 @@ export const layerWithOptions = (
-           Effect.orElseSucceed(() => null),
-         );
-       });
+@@ -661,6 +679,89 @@ export const layerWithOptions = (
+           );
+         },
+       );
 +      const direnv = yield* Effect.serviceOption(DirenvEnvironment.DirenvEnvironment);
 +      const direnvEnabled = Effect.fn("ProviderSessionManagerV2.direnvEnabled")(
 +        function* (threadId: ThreadId) {
@@ -765,7 +762,7 @@ index 007c010c48..2c6f550d9d 100644
        const layerScope = yield* Effect.scope;
        // Group signals stop providers before restart capture; drop post-signal events so recovery owns that state.
        const shutdownSignal = { received: false };
-@@ -3633,6 +3734,9 @@ export const layerWithOptions = (
+@@ -3460,6 +3561,9 @@ export const layerWithOptions = (
              ),
            { concurrency: "unbounded", discard: true },
          );
@@ -775,7 +772,7 @@ index 007c010c48..2c6f550d9d 100644
        }).pipe(Effect.withSpan("ProviderSessionManager.shutdown"));
        yield* Effect.addFinalizer(() =>
          shutdown.pipe(
-@@ -3677,6 +3781,12 @@ export const layerWithOptions = (
+@@ -3504,6 +3608,12 @@ export const layerWithOptions = (
            const live = (yield* Ref.get(sessions)).get(sessionKey(input.providerSessionId));
            yield* checkDriver(input, live?.runtime.driver ?? (yield* lookupAdapter(input)).driver);
          }),
@@ -788,7 +785,7 @@ index 007c010c48..2c6f550d9d 100644
          open: (input) =>
            sessionOpen.withLock(
              input.providerSessionId,
-@@ -3703,6 +3813,7 @@ export const layerWithOptions = (
+@@ -3528,6 +3638,7 @@ export const layerWithOptions = (
                  instanceId: input.modelSelection.instanceId,
                  expectedDriver: input.expectedDriver,
                };
@@ -796,7 +793,7 @@ index 007c010c48..2c6f550d9d 100644
                if (existing !== undefined) {
                  yield* checkDriver(target, existing.runtime.driver);
                  const attached = existing.attachedThreadIds.has(input.threadId);
-@@ -3713,19 +3824,45 @@ export const layerWithOptions = (
+@@ -3538,18 +3649,44 @@ export const layerWithOptions = (
                      cause: `Provider ${existing.runtime.driver} does not support attaching multiple app threads to one session.`,
                    });
                  }
@@ -838,7 +835,6 @@ index 007c010c48..2c6f550d9d 100644
  
                const adapter = yield* lookupAdapter(target);
                yield* checkDriver(target, adapter.driver);
-               const openedWithLinkedEnvironments = yield* readLinkedEnvironments;
 +              const sessionDirenv = yield* prepareDirenvEnvironment(
 +                input.threadId,
 +                cwd,
@@ -847,7 +843,7 @@ index 007c010c48..2c6f550d9d 100644
                const prepared = yield* prepareMcpSession(
                  input.threadId,
                  input.modelSelection.instanceId,
-@@ -3829,6 +3966,7 @@ export const layerWithOptions = (
+@@ -3652,6 +3789,7 @@ export const layerWithOptions = (
                  idleFiber: null,
                  pinnedSinceMs: null,
                  idleThreadUnloads: new Map(),
@@ -855,7 +851,7 @@ index 007c010c48..2c6f550d9d 100644
                };
                // Publish the entry and its generation in one step, so an interruption cannot leave a
                // live replacement whose release still looks stale.
-@@ -4148,6 +4286,9 @@ export const layerWithOptions = (
+@@ -3995,6 +4133,9 @@ export const layerWithOptions = (
              // Plain detaches preserve credentials held by live shared providers across workspace handoffs.
              if (input.revokeMcpCredential === true) {
                yield* clearMcpSession(input.threadId);
@@ -865,43 +861,19 @@ index 007c010c48..2c6f550d9d 100644
              }
              if (Option.isNone(detachResult)) {
                return;
-diff --git a/apps/server/src/orchestration-v2/ProviderTurnControlService.test.ts b/apps/server/src/orchestration-v2/ProviderTurnControlService.test.ts
-index abaa01bc5b..0f3ad4fe7d 100644
---- a/apps/server/src/orchestration-v2/ProviderTurnControlService.test.ts
-+++ b/apps/server/src/orchestration-v2/ProviderTurnControlService.test.ts
-@@ -229,6 +229,7 @@ function layerSessions(
-       releaseUnlessBusy: () => Effect.succeed(true),
-       forgetLoadedProviderThread: () => Effect.void,
-       subscribePromptSuggestion: () => Stream.empty,
-+      takeProjectEnvironmentFailure: () => Effect.undefined,
-     }),
-   );
- }
-diff --git a/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts b/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
-index 38d21c621f..d26bec055e 100644
---- a/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
-+++ b/apps/server/src/orchestration-v2/ProviderTurnStartService.test.ts
-@@ -1509,6 +1509,7 @@ function makeLocalCommandHarness(input: {
-                     interruptTurn,
-                   } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime),
-             ),
-+          takeProjectEnvironmentFailure: () => Effect.undefined,
-         }),
-         Layer.mock(ProviderAuthService.ProviderAuthService)({ tryHandlePromptCommand }),
-         Layer.mock(RunExecutionService.RunExecutionServiceV2)({
 diff --git a/apps/server/src/orchestration-v2/ProviderTurnStartService.ts b/apps/server/src/orchestration-v2/ProviderTurnStartService.ts
-index 1847be531e..f5fa4b71ee 100644
+index abb4aa55d6e..b1e5e14c586 100644
 --- a/apps/server/src/orchestration-v2/ProviderTurnStartService.ts
 +++ b/apps/server/src/orchestration-v2/ProviderTurnStartService.ts
-@@ -55,6 +55,7 @@ import {
+@@ -56,6 +56,7 @@ import {
    ThreadWorktreeRestore,
  } from "../workspace/restoreMissingWorktree.ts";
  import type * as TaskFolders from "../workspace/TaskFolders.ts";
 +import * as DirenvEnvironment from "../provider/DirenvEnvironment.ts";
  import * as EventSink from "./EventSink.ts";
- import * as ProviderUsageAnalytics from "../telemetry/ProviderUsageAnalytics.ts";
- import * as ContextHandoffService from "./ContextHandoffService.ts";
-@@ -1335,6 +1336,49 @@ export const layer: Layer.Layer<
+ import {
+   backgroundCompactionApplyReason,
+@@ -1587,6 +1588,49 @@ export const layer: Layer.Layer<
          });
          return;
        }
@@ -952,7 +924,7 @@ index 1847be531e..f5fa4b71ee 100644
          { runs: projection.runs, providerTurns },
          run,
 diff --git a/apps/server/src/processRunner.ts b/apps/server/src/processRunner.ts
-index 4c7efd3cc9..6b813e6bd3 100644
+index 4c7efd3cc99..6b813e6bd36 100644
 --- a/apps/server/src/processRunner.ts
 +++ b/apps/server/src/processRunner.ts
 @@ -23,6 +23,8 @@ export interface ProcessRunInput {
@@ -975,7 +947,7 @@ index 4c7efd3cc9..6b813e6bd3 100644
      input.args,
 diff --git a/apps/server/src/provider/DirenvEnvironment.test.ts b/apps/server/src/provider/DirenvEnvironment.test.ts
 new file mode 100644
-index 0000000000..d24363d4c1
+index 00000000000..d24363d4c11
 --- /dev/null
 +++ b/apps/server/src/provider/DirenvEnvironment.test.ts
 @@ -0,0 +1,236 @@
@@ -1217,7 +1189,7 @@ index 0000000000..d24363d4c1
 +});
 diff --git a/apps/server/src/provider/DirenvEnvironment.ts b/apps/server/src/provider/DirenvEnvironment.ts
 new file mode 100644
-index 0000000000..2a88f05494
+index 00000000000..2a88f05494a
 --- /dev/null
 +++ b/apps/server/src/provider/DirenvEnvironment.ts
 @@ -0,0 +1,227 @@
@@ -1449,7 +1421,7 @@ index 0000000000..2a88f05494
 +
 +export const layer = Layer.effect(DirenvEnvironment, make());
 diff --git a/apps/server/src/provider/Drivers/AntigravityDriver.ts b/apps/server/src/provider/Drivers/AntigravityDriver.ts
-index 0dde0550ee..56cc7e3064 100644
+index f3390e9d67e..49894a79240 100644
 --- a/apps/server/src/provider/Drivers/AntigravityDriver.ts
 +++ b/apps/server/src/provider/Drivers/AntigravityDriver.ts
 @@ -1,4 +1,5 @@
@@ -1458,29 +1430,29 @@ index 0dde0550ee..56cc7e3064 100644
  import {
    ANTIGRAVITY_DEFAULT_MODEL,
    AntigravitySettings,
-@@ -725,11 +726,15 @@ export const AntigravityDriver: ProviderDriver<
+@@ -745,11 +746,15 @@ export const AntigravityDriver: ProviderDriver<
        // `buildAntigravityAcpSpawnInput` sets `extendEnv: false`, so thread variables only reach the
        // agent's shell through `baseEnv`.
-       const { processEnvironment: threadEnvironment, ...runtimeInput } = input;
+       const { processEnvironment: threadEnvironment, profileMcpLogFile, ...runtimeInput } = input;
 +      const direnvEnvironment = applyDirenvEnvironment(
 +        processEnvironment,
 +        runtimeInput.direnvEnvironment,
 +      );
-       const { executable, spawn } = yield* prepareSpawn(
+       const { executable, spawn, profileMcpNames } = yield* prepareSpawn(
          runtimeInput.cwd,
          threadEnvironment === undefined
 -          ? processEnvironment
 -          : { ...processEnvironment, ...threadEnvironment },
 +          ? direnvEnvironment
 +          : { ...direnvEnvironment, ...threadEnvironment },
+         profileMcpLogFile,
        );
        const runtime = yield* makeAntigravityAcpRuntime({
-         ...runtimeInput,
 diff --git a/apps/server/src/provider/acp/AntigravityAcpSupport.ts b/apps/server/src/provider/acp/AntigravityAcpSupport.ts
-index ae554ff96a..808ae12dc2 100644
+index 97f54284b10..a286ec3e178 100644
 --- a/apps/server/src/provider/acp/AntigravityAcpSupport.ts
 +++ b/apps/server/src/provider/acp/AntigravityAcpSupport.ts
-@@ -25,6 +25,7 @@ import {
+@@ -26,6 +26,7 @@ import {
    makeAntigravityStderrHandler,
    makeAntigravityStdoutTransform,
  } from "../antigravityAuthSupport.ts";
@@ -1488,7 +1460,7 @@ index ae554ff96a..808ae12dc2 100644
  import * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
  import {
    acpPermissionDisposition,
-@@ -51,6 +52,8 @@ export interface AntigravityAcpRuntimeInput extends Omit<
+@@ -53,6 +54,8 @@ export interface AntigravityAcpRuntimeInput extends Omit<
    | "transformSessionUpdate"
    | "transformStdout"
  > {
@@ -1498,10 +1470,10 @@ index ae554ff96a..808ae12dc2 100644
    readonly onAuthorizationUrl?: (url: string) => Effect.Effect<void, EffectAcpErrors.AcpError>;
    /** Serve `fs/read_text_file` from T3 instead of the agent's native reader. */
 diff --git a/apps/server/src/server.ts b/apps/server/src/server.ts
-index 9211cd7942..eb410bfa4f 100644
+index cffb7dfe3bc..4d1a6e466db 100644
 --- a/apps/server/src/server.ts
 +++ b/apps/server/src/server.ts
-@@ -133,6 +133,7 @@ import * as DesktopBrowserChannel from "./preview/DesktopBrowserChannel.ts";
+@@ -137,6 +137,7 @@ import * as DesktopBrowserChannel from "./preview/DesktopBrowserChannel.ts";
  import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
  import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
  import * as ProcessRunner from "./processRunner.ts";
@@ -1509,7 +1481,7 @@ index 9211cd7942..eb410bfa4f 100644
  import * as GitManager from "./git/GitManager.ts";
  import * as EnvironmentTheme from "./environmentTheme.ts";
  import * as Keybindings from "./keybindings.ts";
-@@ -679,6 +680,7 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
+@@ -691,6 +692,7 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
        Layer.provide(RuntimeLayer.layerProjectService),
      ),
    ),
@@ -1518,10 +1490,10 @@ index 9211cd7942..eb410bfa4f 100644
    Layer.provide(layerTaskFolders),
    Layer.provide(layerScheduledTaskWebhookOrigin),
 diff --git a/apps/server/src/ws.ts b/apps/server/src/ws.ts
-index 6dea81e126..c25651910e 100644
+index 75f56d0010e..c7ff519f7f5 100644
 --- a/apps/server/src/ws.ts
 +++ b/apps/server/src/ws.ts
-@@ -280,6 +280,7 @@ import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
+@@ -282,6 +282,7 @@ import { threadWorkspaceRoot } from "./project/threadWorkspaceRoot.ts";
  import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
  import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
  import { mutateProjectWithClone } from "./project/ProjectMutation.ts";
@@ -1529,10 +1501,10 @@ index 6dea81e126..c25651910e 100644
  import * as ProjectCloneTracker from "./project/ProjectCloneTracker.ts";
  import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolver.ts";
  import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
-@@ -2086,6 +2087,38 @@ export const layerWsRpc = (
+@@ -2111,6 +2112,38 @@ export const layerWsRpc = (
+       const projectCloneTracker = yield* ProjectCloneTracker.ProjectCloneTracker;
        const repositoryIdentityResolver =
          yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-       const projectEnrichment = yield* ProjectEnrichmentService.ProjectEnrichmentService;
 +      const direnvEnvironment = yield* Effect.serviceOption(DirenvEnvironment.DirenvEnvironment);
 +      const allowThreadDirenv = Effect.fn("ws.allowThreadDirenv")(function* (threadId: ThreadId) {
 +        const thread = yield* threadManagement.getThreadRecords(threadId, []).pipe(
@@ -1568,7 +1540,7 @@ index 6dea81e126..c25651910e 100644
        const agentSessionScanner = yield* AgentSessionScanner.AgentSessionScanner;
        const agentSessionImporter = yield* AgentSessionImporter.AgentSessionImporter;
        const checkpointDiffQuery = yield* CheckpointDiffQuery.CheckpointDiffQuery;
-@@ -4138,6 +4171,7 @@ export const layerWsRpc = (
+@@ -4167,6 +4200,7 @@ export const layerWsRpc = (
            worktreeSetupTracker
              .cancel(input.threadId)
              .pipe(Effect.map((cancelled) => ({ cancelled }))),
@@ -1577,7 +1549,7 @@ index 6dea81e126..c25651910e 100644
            vcsStatusBroadcaster
              .refreshStatus(input.cwd, { localOnly: input.localOnly ?? false })
 diff --git a/apps/web/src/components/chat/TimelineWorkEntryRow.tsx b/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
-index 16cde47d6f..9c64e7796a 100644
+index 1fed6242cb6..4dca6958a47 100644
 --- a/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
 +++ b/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
 @@ -10,6 +10,7 @@ import {
@@ -1605,7 +1577,7 @@ index 16cde47d6f..9c64e7796a 100644
  import {
    workEntryDisplayIndicatesToolFailure,
    workEntrySignalsSevereFailure,
-@@ -62,6 +71,9 @@ import { orchestrationEnvironment } from "../../state/orchestration";
+@@ -64,6 +73,9 @@ import { orchestrationEnvironment } from "../../state/orchestration";
  import { useLinkedEnvironments } from "../../state/peerLinks";
  import { useEnvironmentQuerySelector } from "../../state/query";
  import { useTurnItemDetail } from "../../state/queries";
@@ -1615,7 +1587,7 @@ index 16cde47d6f..9c64e7796a 100644
  import { workEntryDisplayLabel, workEntryReadOutput } from "./MessagesTimeline.logic";
  import { cn } from "~/lib/utils";
  import type { MessageResolver } from "~/i18n/messages";
-@@ -343,6 +355,61 @@ type WorkEntryRowProps = {
+@@ -345,6 +357,61 @@ type WorkEntryRowProps = {
    groupAnchorKey?: string;
  };
  
@@ -1677,7 +1649,7 @@ index 16cde47d6f..9c64e7796a 100644
  export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEntryRowProps) {
    const item = props.workEntry.projectedItem?.item;
    const childThreadId =
-@@ -838,6 +905,9 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
+@@ -847,6 +914,9 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
                />
              </span>
            ) : null}
@@ -1688,10 +1660,10 @@ index 16cde47d6f..9c64e7796a 100644
        }
      >
 diff --git a/apps/web/src/components/settings/settingsSearch.ts b/apps/web/src/components/settings/settingsSearch.ts
-index 747c239449..174ad1542b 100644
+index f0605f10dbd..1c1c3eff626 100644
 --- a/apps/web/src/components/settings/settingsSearch.ts
 +++ b/apps/web/src/components/settings/settingsSearch.ts
-@@ -940,6 +940,15 @@ const SETTINGS_SEARCH_ITEMS = [
+@@ -967,6 +967,15 @@ const SETTINGS_SEARCH_ITEMS = [
      scope: "environment-defaults",
      searchTerms: [msg("caffeinate sleep prevent stay awake power laptop lid inhibit")],
    },
@@ -1708,10 +1680,10 @@ index 747c239449..174ad1542b 100644
      id: "background-activity",
      title: msg("Background activity"),
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 5f17ee384c..13ca991724 100644
+index d5695508aa8..4e175b95b85 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -11040,6 +11040,10 @@
+@@ -11079,6 +11079,10 @@
        }
      ]
    ],
@@ -1722,7 +1694,7 @@ index 5f17ee384c..13ca991724 100644
    "6c7a46304d5a10a9": ["Nutzungslimit erreicht. Versuche es nach ", ["resetTime"], " erneut."],
    "1879b8ed43369156": "Nutzungslimit erreicht.",
    "f6d3932712b66fe8": [["label"], ", Tool-Aufruf fehlgeschlagen"],
-@@ -21158,6 +21162,8 @@
+@@ -21257,6 +21261,8 @@
    "dc537c6650e2c7b3": "installierte cli versionen neuer verfügbar codex claude cursor grok fx kiro opencode",
    "e53f6cbec5550e10": "fortsetzen laufende aktive unterbrochene arbeit neustart rechner absturz desktop update automatisch",
    "613eaeb9848690c9": "caffeinate ruhezustand verhindern wach bleiben energie laptop deckel inhibit",
@@ -1732,10 +1704,10 @@ index 5f17ee384c..13ca991724 100644
    "2daed4667c7dad3b": "standard arbeitsbereich modus entwurf lokal worktree",
    "bc2c491bd598d957": "Submodule",
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 69445015e0..9c568da72c 100644
+index 868b828c4fc..ec78ff1d0db 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -10744,6 +10744,10 @@
+@@ -10783,6 +10783,10 @@
        }
      ]
    ],
@@ -1746,7 +1718,7 @@ index 69445015e0..9c568da72c 100644
    "6c7a46304d5a10a9": ["Usage limit reached. Retry after ", ["resetTime"], "."],
    "1879b8ed43369156": "Usage limit reached.",
    "f6d3932712b66fe8": [["label"], ", tool call failed"],
-@@ -20824,6 +20828,8 @@
+@@ -20924,6 +20928,8 @@
    "dc537c6650e2c7b3": "installed cli versions newer available codex claude cursor grok fx kiro opencode",
    "e53f6cbec5550e10": "resume running active interrupted work restart reboot machine crash desktop update automatically",
    "613eaeb9848690c9": "caffeinate sleep prevent stay awake power laptop lid inhibit",
@@ -1756,10 +1728,10 @@ index 69445015e0..9c568da72c 100644
    "2daed4667c7dad3b": "default workspace mode draft local worktree",
    "bc2c491bd598d957": "Submodules",
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 337690bb04..ca6b3e12a2 100644
+index 91a6da805d0..f06cf0e6c30 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -10901,6 +10901,10 @@
+@@ -10940,6 +10940,10 @@
        }
      ]
    ],
@@ -1770,7 +1742,7 @@ index 337690bb04..ca6b3e12a2 100644
    "6c7a46304d5a10a9": [
      "Se alcanzó el límite de uso. Vuelve a intentarlo después de ",
      ["resetTime"],
-@@ -21070,6 +21074,8 @@
+@@ -21169,6 +21173,8 @@
    "dc537c6650e2c7b3": "instalado cli versiones más recientes disponibles codex claude cursor grok fx kiro opencode",
    "e53f6cbec5550e10": "reanudar en ejecución activo interrumpido trabajo reiniciar máquina fallo actualización de escritorio automáticamente",
    "613eaeb9848690c9": "caffeinate reposo evitar mantener activo energía portátil tapa inhibir",
@@ -1780,10 +1752,10 @@ index 337690bb04..ca6b3e12a2 100644
    "2daed4667c7dad3b": "espacio de trabajo predeterminado modo borrador local worktree",
    "bc2c491bd598d957": "Submódulos",
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index d70b0afd13..01ccf767a6 100644
+index 491244b3a53..b863d2a1d37 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -10982,6 +10982,10 @@
+@@ -11021,6 +11021,10 @@
        }
      ]
    ],
@@ -1794,7 +1766,7 @@ index d70b0afd13..01ccf767a6 100644
    "6c7a46304d5a10a9": ["Limite d’utilisation atteinte. Réessayez après ", ["resetTime"], "."],
    "1879b8ed43369156": "Limite d’utilisation atteinte.",
    "f6d3932712b66fe8": [["label"], ", échec de l’appel d’outil"],
-@@ -21200,6 +21204,8 @@
+@@ -21299,6 +21303,8 @@
    "dc537c6650e2c7b3": "installé cli versions plus récentes disponibles codex claude cursor grok fx kiro opencode",
    "e53f6cbec5550e10": "reprendre en cours actif interrompu travail redémarrer redémarrage machine plantage mise à jour bureau automatiquement",
    "613eaeb9848690c9": "caffeinate veille empêcher rester éveillé alimentation portable capot inhiber",
@@ -1804,10 +1776,10 @@ index d70b0afd13..01ccf767a6 100644
    "2daed4667c7dad3b": "espace de travail par défaut mode brouillon local worktree",
    "bc2c491bd598d957": "Sous-modules",
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 4330c9d286..268959c577 100644
+index 912d1f6e029..cab8e5f3a26 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -10412,6 +10412,10 @@
+@@ -10451,6 +10451,10 @@
        }
      ]
    ],
@@ -1818,7 +1790,7 @@ index 4330c9d286..268959c577 100644
    "6c7a46304d5a10a9": ["使用量の上限に達しました。", ["resetTime"], " 以降に再試行してください。"],
    "1879b8ed43369156": "使用量の上限に達しました。",
    "f6d3932712b66fe8": [["label"], "、ツール呼び出しに失敗しました"],
-@@ -20188,6 +20192,8 @@
+@@ -20286,6 +20290,8 @@
    "dc537c6650e2c7b3": "インストール済み CLI バージョン 新しい 利用可能 Codex Claude Cursor Grok fx Kiro OpenCode update",
    "e53f6cbec5550e10": "再開 実行中 アクティブ 中断 作業 再起動 マシン クラッシュ デスクトップ 更新 自動 resume",
    "613eaeb9848690c9": "caffeinate スリープ 防止 スリープしない 電源 ノートパソコン 蓋 inhibit sleep",
@@ -1828,10 +1800,10 @@ index 4330c9d286..268959c577 100644
    "2daed4667c7dad3b": "デフォルト ワークスペース モード 下書き ローカル ワークツリー workspace",
    "bc2c491bd598d957": "サブモジュール",
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 8eb7408c0a..d6d6dde982 100644
+index 67590f70eaf..b9ba73f60ea 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -10270,6 +10270,10 @@
+@@ -10309,6 +10309,10 @@
        }
      ]
    ],
@@ -1842,7 +1814,7 @@ index 8eb7408c0a..d6d6dde982 100644
    "6c7a46304d5a10a9": ["사용량 한도에 도달했습니다. ", ["resetTime"], " 후에 다시 시도하세요."],
    "1879b8ed43369156": "사용량 한도에 도달했습니다.",
    "f6d3932712b66fe8": [["label"], ", 도구 호출 실패"],
-@@ -20046,6 +20050,8 @@
+@@ -20144,6 +20148,8 @@
    "dc537c6650e2c7b3": "설치된 CLI 버전 최신 사용 가능 Codex Claude Cursor Grok fx Kiro OpenCode",
    "e53f6cbec5550e10": "재개 실행 중 활성 중단된 작업 다시 시작 재부팅 머신 충돌 데스크톱 업데이트 자동",
    "613eaeb9848690c9": "caffeinate 절전 방지 깨어 있기 전원 노트북 덮개 inhibit",
@@ -1852,10 +1824,10 @@ index 8eb7408c0a..d6d6dde982 100644
    "2daed4667c7dad3b": "기본 작업 영역 모드 초안 로컬 워크트리",
    "bc2c491bd598d957": "하위 모듈",
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 09f52dca27..20ec2331b0 100644
+index d925c500b54..ecdb5fe1800 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -11906,6 +11906,10 @@
+@@ -11945,6 +11945,10 @@
        }
      ]
    ],
@@ -1866,7 +1838,7 @@ index 09f52dca27..20ec2331b0 100644
    "6c7a46304d5a10a9": ["Osiągnięto limit użycia. Ponów po ", ["resetTime"], "."],
    "1879b8ed43369156": "Osiągnięto limit użycia.",
    "f6d3932712b66fe8": [["label"], ", wywołanie narzędzia nie powiodło się"],
-@@ -22586,6 +22590,8 @@
+@@ -22693,6 +22697,8 @@
    "dc537c6650e2c7b3": "zainstalowane wersje cli nowsza dostępna codex claude cursor grok fx kiro opencode",
    "e53f6cbec5550e10": "wznów uruchomione aktywne przerwane praca restart ponowne uruchomienie maszyna awaria pulpit aktualizacja automatycznie",
    "613eaeb9848690c9": "caffeinate uśpienie zapobiegaj nie usypiaj zasilanie laptop pokrywa blokuj",
@@ -1876,10 +1848,10 @@ index 09f52dca27..20ec2331b0 100644
    "2daed4667c7dad3b": "domyślny obszar roboczy tryb szkic lokalny worktree",
    "bc2c491bd598d957": "Submoduły",
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 653c83ab7a..9e64105010 100644
+index 99d5da89bba..ea56b5f34cc 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -10945,6 +10945,10 @@
+@@ -10984,6 +10984,10 @@
        }
      ]
    ],
@@ -1890,7 +1862,7 @@ index 653c83ab7a..9e64105010 100644
    "6c7a46304d5a10a9": ["Limite de uso atingido. Tente novamente após ", ["resetTime"], "."],
    "1879b8ed43369156": "Limite de uso atingido.",
    "f6d3932712b66fe8": [["label"], ", falha na chamada de ferramenta"],
-@@ -21108,6 +21112,8 @@
+@@ -21207,6 +21211,8 @@
    "dc537c6650e2c7b3": "cli instaladas versões mais novas disponíveis codex claude cursor grok fx kiro opencode",
    "e53f6cbec5550e10": "retomar em execução ativo interrompido trabalho reiniciar reboot máquina falha atualização do desktop automaticamente",
    "613eaeb9848690c9": "caffeinate repouso impedir manter acordado energia notebook tampa inibir",
@@ -1900,10 +1872,10 @@ index 653c83ab7a..9e64105010 100644
    "2daed4667c7dad3b": "workspace padrão modo rascunho local worktree",
    "bc2c491bd598d957": "Submódulos",
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index ecf9b7255c..b49d6e9458 100644
+index d1bdbc74eb6..faadf5990d5 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -11828,6 +11828,10 @@
+@@ -11867,6 +11867,10 @@
        }
      ]
    ],
@@ -1914,7 +1886,7 @@ index ecf9b7255c..b49d6e9458 100644
    "6c7a46304d5a10a9": ["Достигнут лимит использования. Повторите после ", ["resetTime"], "."],
    "1879b8ed43369156": "Достигнут лимит использования.",
    "f6d3932712b66fe8": [["label"], ", ошибка вызова инструмента"],
-@@ -22409,6 +22413,8 @@
+@@ -22516,6 +22520,8 @@
    "dc537c6650e2c7b3": "установленные cli версии новее доступно codex claude cursor grok fx kiro opencode",
    "e53f6cbec5550e10": "возобновить выполняющаяся активная прерванная работа перезапуск перезагрузка компьютер сбой обновление десктоп автоматически",
    "613eaeb9848690c9": "caffeinate сон не давать уснуть бодрствование питание ноутбук крышка блокировать",
@@ -1924,10 +1896,10 @@ index ecf9b7255c..b49d6e9458 100644
    "2daed4667c7dad3b": "рабочая область по умолчанию режим черновик локально рабочее дерево",
    "bc2c491bd598d957": "Подмодули",
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 1be5b5f262..0902d19c29 100644
+index e2a657fa174..f35a801699c 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -10870,6 +10870,10 @@
+@@ -10909,6 +10909,10 @@
        }
      ]
    ],
@@ -1938,7 +1910,7 @@ index 1be5b5f262..0902d19c29 100644
    "6c7a46304d5a10a9": ["Användningsgränsen har nåtts. Försök igen efter ", ["resetTime"], "."],
    "1879b8ed43369156": "Användningsgränsen har nåtts.",
    "f6d3932712b66fe8": [["label"], ", verktygsanropet misslyckades"],
-@@ -20975,6 +20979,8 @@
+@@ -21074,6 +21078,8 @@
    "dc537c6650e2c7b3": "installerade cli versioner nyare tillgänglig codex claude cursor grok fx kiro opencode",
    "e53f6cbec5550e10": "återuppta pågående aktiv avbrutet arbete omstart starta om dator krasch skrivbord uppdatering automatiskt",
    "613eaeb9848690c9": "caffeinate viloläge förhindra håll vaken ström laptop lock förhindra",
@@ -1948,10 +1920,10 @@ index 1be5b5f262..0902d19c29 100644
    "2daed4667c7dad3b": "standard arbetsyta läge utkast lokal worktree",
    "bc2c491bd598d957": "Submoduler",
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 383c316f29..b694254b69 100644
+index 304e4f6728e..403cddf5897 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -10053,6 +10053,10 @@
+@@ -10097,6 +10097,10 @@
        }
      ]
    ],
@@ -1962,7 +1934,7 @@ index 383c316f29..b694254b69 100644
    "6c7a46304d5a10a9": ["已达到用量限制。请在 ", ["resetTime"], " 后重试。"],
    "1879b8ed43369156": "已达到用量上限。",
    "f6d3932712b66fe8": [["label"], "，工具调用失败"],
-@@ -19707,6 +19711,8 @@
+@@ -19806,6 +19810,8 @@
    "dc537c6650e2c7b3": "已安装 cli 版本 更新 可用 codex claude cursor grok fx kiro opencode",
    "e53f6cbec5550e10": "恢复 运行中 活跃 中断 工作 重启 重新启动 机器 崩溃 桌面 更新 自动",
    "613eaeb9848690c9": "caffeinate 睡眠 阻止 保持唤醒 电源 笔记本 盖子 抑制",
@@ -1972,7 +1944,7 @@ index 383c316f29..b694254b69 100644
    "2daed4667c7dad3b": "默认 工作区 模式 草稿 本地 工作树",
    "bc2c491bd598d957": "子模块",
 diff --git a/apps/web/src/session-logic.ts b/apps/web/src/session-logic.ts
-index 0520f78b3c..8138ecdd81 100644
+index fc7448334c6..10ed6554910 100644
 --- a/apps/web/src/session-logic.ts
 +++ b/apps/web/src/session-logic.ts
 @@ -8,6 +8,7 @@ import {
@@ -2002,7 +1974,7 @@ index 0520f78b3c..8138ecdd81 100644
      case "error": {
        const presentation = providerErrorPresentation(item, resolve);
 diff --git a/docs/user/project-settings.md b/docs/user/project-settings.md
-index a5e035a3c8..0732ed8773 100644
+index a5e035a3c81..0732ed8773f 100644
 --- a/docs/user/project-settings.md
 +++ b/docs/user/project-settings.md
 @@ -46,6 +46,27 @@ Enable automatic cleanup in **Settings → Worktrees → Cleanup** (off by defau
@@ -2034,10 +2006,10 @@ index a5e035a3c8..0732ed8773 100644
  
  Enable **Settings → Source control & issues → Automatically pull** to fast-forward clean default-branch checkouts from their configured upstream. Skips checkouts with local changes, untracked files, local commits, other branches, or no upstream.
 diff --git a/packages/client-runtime/src/state/threadCommands.ts b/packages/client-runtime/src/state/threadCommands.ts
-index 033f5b2572..99120e594c 100644
+index 5080c55e99b..cd5cd32ee74 100644
 --- a/packages/client-runtime/src/state/threadCommands.ts
 +++ b/packages/client-runtime/src/state/threadCommands.ts
-@@ -572,6 +572,10 @@ export function createThreadEnvironmentAtoms<R, E>(
+@@ -586,6 +586,10 @@ export function createThreadEnvironmentAtoms<R, E>(
            bumpMcpGatewayRevision(registry, environmentId);
          }),
      }),
@@ -2049,7 +2021,7 @@ index 033f5b2572..99120e594c 100644
    const commands = {
      ...sent,
 diff --git a/packages/contracts/src/clientRpcPermissions.ts b/packages/contracts/src/clientRpcPermissions.ts
-index ad0e49044f..5cc1c12492 100644
+index ad0e49044fe..5cc1c12492c 100644
 --- a/packages/contracts/src/clientRpcPermissions.ts
 +++ b/packages/contracts/src/clientRpcPermissions.ts
 @@ -89,6 +89,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
@@ -2061,7 +2033,7 @@ index ad0e49044f..5cc1c12492 100644
    // An answer, a resume and a cancel each decide what a run's agents do next.
    [WS_METHODS.workflowsAnswer]: AuthOrchestrationOperateScope,
 diff --git a/packages/contracts/src/index.ts b/packages/contracts/src/index.ts
-index 4f66988d03..55917a5169 100644
+index 4f66988d032..55917a51697 100644
 --- a/packages/contracts/src/index.ts
 +++ b/packages/contracts/src/index.ts
 @@ -82,3 +82,4 @@ export * from "./settingsSecretValue.ts";
@@ -2070,10 +2042,10 @@ index 4f66988d03..55917a5169 100644
  export * from "./readAloud.ts";
 +export * from "./projectEnvironment.ts";
 diff --git a/packages/contracts/src/orchestrationV2.ts b/packages/contracts/src/orchestrationV2.ts
-index 5531eedf06..21a215a558 100644
+index fc22eb08c61..024c1d6a847 100644
 --- a/packages/contracts/src/orchestrationV2.ts
 +++ b/packages/contracts/src/orchestrationV2.ts
-@@ -1904,6 +1904,12 @@ export const OrchestrationV2ModelSwitch = Schema.Struct({
+@@ -1951,6 +1951,12 @@ export const OrchestrationV2ModelSwitch = Schema.Struct({
  export type OrchestrationV2ModelSwitch = typeof OrchestrationV2ModelSwitch.Type;
  
  const AssistantMessagePhase = Schema.Literals(["commentary", "partial_answer", "final_answer"]);
@@ -2086,7 +2058,7 @@ index 5531eedf06..21a215a558 100644
  
  const OrchestrationV2TurnItemBaseFields = {
    /** Wire-only cursor for collapsed work; persisted items keep their complete history. */
-@@ -2206,6 +2212,8 @@ export const OrchestrationV2TurnItem = Schema.Union([
+@@ -2260,6 +2266,8 @@ export const OrchestrationV2TurnItem = Schema.Union([
      message: Schema.String,
      level: Schema.optional(OrchestrationV2SystemNoticeLevel),
      mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
@@ -2095,7 +2067,7 @@ index 5531eedf06..21a215a558 100644
    }),
    Schema.Struct({
      ...OrchestrationV2TurnItemBaseFields,
-@@ -3257,6 +3265,8 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
+@@ -3316,6 +3324,8 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
      message: Schema.String,
      level: Schema.optional(OrchestrationV2SystemNoticeLevel),
      mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
@@ -2106,7 +2078,7 @@ index 5531eedf06..21a215a558 100644
      ...OrchestrationV2TurnItemJsonBaseFields,
 diff --git a/packages/contracts/src/projectEnvironment.ts b/packages/contracts/src/projectEnvironment.ts
 new file mode 100644
-index 0000000000..37a2292453
+index 00000000000..37a22924530
 --- /dev/null
 +++ b/packages/contracts/src/projectEnvironment.ts
 @@ -0,0 +1,18 @@
@@ -2129,7 +2101,7 @@ index 0000000000..37a2292453
 +});
 +export type ProjectEnvironmentAllowDirenvResult = typeof ProjectEnvironmentAllowDirenvResult.Type;
 diff --git a/packages/contracts/src/rpc.ts b/packages/contracts/src/rpc.ts
-index 7c623ba9ff..4a2aa764cc 100644
+index b8786c6630d..8cbb1394aba 100644
 --- a/packages/contracts/src/rpc.ts
 +++ b/packages/contracts/src/rpc.ts
 @@ -157,6 +157,10 @@ import {
@@ -2151,7 +2123,7 @@ index 7c623ba9ff..4a2aa764cc 100644
    subscribeTerminalMetadata: "subscribeTerminalMetadata",
    subscribePreviewEvents: "subscribePreviewEvents",
    subscribeHtmlPreviewTheme: "subscribeHtmlPreviewTheme",
-@@ -2049,6 +2054,12 @@ const WsWorktreeSetupCancelRpc = Rpc.make(WS_METHODS.worktreeSetupCancel, {
+@@ -2057,6 +2062,12 @@ const WsWorktreeSetupCancelRpc = Rpc.make(WS_METHODS.worktreeSetupCancel, {
    error: EnvironmentAuthorizationError,
  });
  
@@ -2164,7 +2136,7 @@ index 7c623ba9ff..4a2aa764cc 100644
  const WsGitRunStackedActionRpc = Rpc.make(WS_METHODS.gitRunStackedAction, {
    payload: GitRunStackedActionInput,
    success: GitActionProgressEvent,
-@@ -2890,6 +2901,7 @@ export const WsRpcGroup = RpcGroup.make(
+@@ -2898,6 +2909,7 @@ export const WsRpcGroup = RpcGroup.make(
    WsVcsRefreshBranchRpc,
    WsSubscribeWorktreeSetupRpc,
    WsWorktreeSetupCancelRpc,
@@ -2173,10 +2145,10 @@ index 7c623ba9ff..4a2aa764cc 100644
    WsVcsRefreshStatusRpc,
    WsGitRunStackedActionRpc,
 diff --git a/packages/contracts/src/settings.ts b/packages/contracts/src/settings.ts
-index 16d626a8df..08cd99a94f 100644
+index e37a63ec8fa..b0eff2780ea 100644
 --- a/packages/contracts/src/settings.ts
 +++ b/packages/contracts/src/settings.ts
-@@ -1249,6 +1249,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
+@@ -1257,6 +1257,7 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
    "defaultProjectScripts",
    "enableAgentBrowserAccess",
    "enableAgentDeviceAccess",
@@ -2184,7 +2156,7 @@ index 16d626a8df..08cd99a94f 100644
    "textGenerationModelSelection",
    "threadTitleInstructions",
    "sourceControlWriterModelSelection",
-@@ -1289,6 +1290,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
+@@ -1297,6 +1298,7 @@ export const ProjectSettingsOverrides = Schema.Struct({
    defaultProjectScripts: Schema.optionalKey(Schema.Array(ProjectScript)),
    enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
    enableAgentDeviceAccess: Schema.optionalKey(Schema.Boolean),
@@ -2192,7 +2164,7 @@ index 16d626a8df..08cd99a94f 100644
    textGenerationModelSelection: Schema.optionalKey(ModelSelection),
    threadTitleInstructions: Schema.optionalKey(TrimmedString),
    sourceControlWriterModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
-@@ -1534,6 +1536,12 @@ export const ServerSettings = Schema.Struct({
+@@ -1542,6 +1544,12 @@ export const ServerSettings = Schema.Struct({
    ),
  
    enableAgentDeviceAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -2205,7 +2177,7 @@ index 16d626a8df..08cd99a94f 100644
    /** Enabling the Device panel must not grant providers device control. */
    enableDeviceSupport: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
    deviceOnboardingCompleted: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-@@ -2248,6 +2256,7 @@ export const ServerSettingsPatch = Schema.Struct({
+@@ -2281,6 +2289,7 @@ export const ServerSettingsPatch = Schema.Struct({
      ),
    ),
    enableAgentDeviceAccess: Schema.optionalKey(Schema.Boolean),
@@ -2214,10 +2186,10 @@ index 16d626a8df..08cd99a94f 100644
    deviceOnboardingCompleted: Schema.optionalKey(Schema.Boolean),
    githubStarPromptDismissed: Schema.optionalKey(Schema.Boolean),
 diff --git a/packages/provider-acp-registry/src/server/adapter.ts b/packages/provider-acp-registry/src/server/adapter.ts
-index ed8c88ae4b..14d6127ac5 100644
+index ba3c50013da..789fec96ee0 100644
 --- a/packages/provider-acp-registry/src/server/adapter.ts
 +++ b/packages/provider-acp-registry/src/server/adapter.ts
-@@ -54,6 +54,7 @@ import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEve
+@@ -52,6 +52,7 @@ import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEve
  import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
  import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
  import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
@@ -2225,7 +2197,7 @@ index ed8c88ae4b..14d6127ac5 100644
  import {
    ProviderAdapterDriverCreateError,
    type ProviderAdapterDriver,
-@@ -149,7 +150,7 @@ function makeAcpRegistryRuntime(
+@@ -147,7 +148,7 @@ function makeAcpRegistryRuntime(
      ChildProcessSpawner.ChildProcessSpawner | SecureRandom.SecureRandom | Scope.Scope
    > =>
      Effect.gen(function* () {
@@ -2234,7 +2206,7 @@ index ed8c88ae4b..14d6127ac5 100644
        const resolved = yield* catalog
          .resolve(options.settings, input.cwd, options.environment)
          .pipe(
-@@ -165,11 +166,17 @@ function makeAcpRegistryRuntime(
+@@ -163,11 +164,17 @@ function makeAcpRegistryRuntime(
          AcpSessionRuntime.layer({
            ...runtimeInput,
            spawn:
@@ -2255,10 +2227,10 @@ index ed8c88ae4b..14d6127ac5 100644
            ...(options.settings.authMethodId ? { authMethodId: options.settings.authMethodId } : {}),
            customModels: readCustomModelEntries(options.settings.customModels).map(
 diff --git a/packages/provider-acp/src/server/adapter.ts b/packages/provider-acp/src/server/adapter.ts
-index f91cbef5d6..278239eb1e 100644
+index ada59dd3663..4a48ce3655e 100644
 --- a/packages/provider-acp/src/server/adapter.ts
 +++ b/packages/provider-acp/src/server/adapter.ts
-@@ -93,6 +93,7 @@ import { makeAcpMcpOverAcpBridge, type AcpMcpOverAcpBridge } from "./mcpOverAcpB
+@@ -92,6 +92,7 @@ import { makeAcpMcpOverAcpBridge, type AcpMcpOverAcpBridge } from "./mcpOverAcpB
  import { mcpToolPresentation } from "@t3tools/provider-core/server/mcpToolPresentation";
  import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
  import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
@@ -2275,7 +2247,7 @@ index f91cbef5d6..278239eb1e 100644
    readonly resumeSessionId?: string;
    readonly interruptPromptOnCancel?: boolean;
    readonly sessionMeta?: NonNullable<AcpSessionRuntime.AcpSessionRuntimeOptions["sessionMeta"]>;
-@@ -2819,7 +2822,10 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
+@@ -2896,7 +2899,10 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
              ? undefined
              : yield* makeAcpClientTerminals({
                  defaultCwd: input.runtimePolicy.cwd ?? process.cwd(),
@@ -2287,7 +2259,7 @@ index f91cbef5d6..278239eb1e 100644
                  shellCommands: options.clientTerminals.shellCommands,
                  environmentForSession: (sessionId) => {
                    const remembered = terminalEnvironmentBySessionId.get(sessionId);
-@@ -3744,6 +3750,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
+@@ -3914,6 +3920,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
            onTermination: AcpAdapterV2RuntimeInput["onTermination"] = () =>
              handleRuntimeTerminationAtGeneration(runtimeGeneration),
          ): AcpAdapterV2RuntimeInput => {
@@ -2297,7 +2269,7 @@ index f91cbef5d6..278239eb1e 100644
            return {
              cwd: input.runtimePolicy.cwd ?? process.cwd(),
              runtimePolicy: input.runtimePolicy,
-@@ -3756,6 +3765,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
+@@ -3926,6 +3935,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
              ...(mcpContext.processEnvironment === undefined
                ? {}
                : { processEnvironment: mcpContext.processEnvironment }),
@@ -2306,7 +2278,7 @@ index f91cbef5d6..278239eb1e 100644
              interruptPromptOnCancel: flavor.interruptPromptOnCancel ?? false,
              clientCapabilities: {
 diff --git a/packages/provider-core/package.json b/packages/provider-core/package.json
-index 66942a0c95..504e0a107d 100644
+index 22bbd40ac5c..8148c633924 100644
 --- a/packages/provider-core/package.json
 +++ b/packages/provider-core/package.json
 @@ -31,6 +31,10 @@
@@ -2322,7 +2294,7 @@ index 66942a0c95..504e0a107d 100644
        "import": "./src/server/driver.ts"
 diff --git a/packages/provider-core/src/server/direnvEnvironment.ts b/packages/provider-core/src/server/direnvEnvironment.ts
 new file mode 100644
-index 0000000000..87f5ae1025
+index 00000000000..87f5ae10252
 --- /dev/null
 +++ b/packages/provider-core/src/server/direnvEnvironment.ts
 @@ -0,0 +1,53 @@
@@ -2380,10 +2352,10 @@ index 0000000000..87f5ae1025
 +  return applyDirenvEnvironment(base, diffsByThread.get(threadId));
 +}
 diff --git a/packages/provider-opencode/src/server/adapter.ts b/packages/provider-opencode/src/server/adapter.ts
-index 0c54236c78..2c1c556acf 100644
+index e03f1caf157..c96a83b0638 100644
 --- a/packages/provider-opencode/src/server/adapter.ts
 +++ b/packages/provider-opencode/src/server/adapter.ts
-@@ -63,6 +63,7 @@ import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
+@@ -64,6 +64,7 @@ import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
  import { mcpToolPresentation } from "@t3tools/provider-core/server/mcpToolPresentation";
  import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
  import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
@@ -2391,7 +2363,7 @@ index 0c54236c78..2c1c556acf 100644
  import {
    structuralProtocolMethod,
    summarizeNativeProtocolPayload,
-@@ -1130,7 +1131,10 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
+@@ -1298,7 +1299,10 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
            ...(settingsSecretLiteral(options.settings.serverPassword)
              ? { serverPassword: settingsSecretLiteral(options.settings.serverPassword) }
              : {}),
@@ -2404,7 +2376,7 @@ index 0c54236c78..2c1c556acf 100644
          const broken = brokenVersionDetail({
            name: "OpenCode",
 diff --git a/packages/provider-pi/src/server/adapter.ts b/packages/provider-pi/src/server/adapter.ts
-index e3c9508624..b98b962946 100644
+index 6723e5fb33a..a9f91410f01 100644
 --- a/packages/provider-pi/src/server/adapter.ts
 +++ b/packages/provider-pi/src/server/adapter.ts
 @@ -54,6 +54,7 @@ import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/
@@ -2415,7 +2387,7 @@ index e3c9508624..b98b962946 100644
  import {
    ProviderAdapterDriverCreateError,
    type ProviderAdapterDriver,
-@@ -550,7 +551,10 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
+@@ -570,7 +571,10 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
            const launch = buildPiRpcLaunch({
              launchArgs: resolvedLaunchArgs.args,
              // PortScanner.AGENT_THREAD_ENV, as a literal because this package cannot reach apps/server.
