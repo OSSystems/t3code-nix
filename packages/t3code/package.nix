@@ -183,13 +183,19 @@ let
         "*.ts"
         "*.mts"
         "*.cts"
-        "*.map"
         "*.json"
         "*.md"
       ];
 
       postInstall = (oldAttrs.postInstall or "") + ''
         find "$server/libexec/t3code" -xtype l -delete
+        for root in "$out" "$server"; do
+          find "$root/libexec/t3code" -name '*.map' -delete
+          # onnxruntime-node ships its runtime for every platform.
+          find "$root/libexec/t3code/node_modules/.pnpm" -type d \
+            -path '*/onnxruntime-node/bin/napi-v6/*/*' ! -path '*/napi-v6/*/*/*' \
+            ! -path '*/napi-v6/linux/${stdenv.hostPlatform.node.arch}' -prune -exec rm -r {} +
+        done
         makeWrapper ${lib.getExe nodejs_26} "$server/bin/t3" \
           --add-flags "$server/libexec/t3code/apps/server/dist/bin.mjs"
         # The linker adds $out/lib to the wrapper's rpath, which would keep the desktop app.
@@ -211,14 +217,14 @@ let
       '';
 
       postFixup = ''
-        autoPatchelf \
-          "$out"/libexec/t3code/node_modules/.pnpm/node-pty@*/node_modules/node-pty/prebuilds/linux-${stdenv.hostPlatform.node.arch} \
-          "$out"/libexec/t3code/node_modules/.pnpm/@koromix+koffi-linux-${stdenv.hostPlatform.node.arch}@*/node_modules/@koromix/koffi-linux-${stdenv.hostPlatform.node.arch}/linux_${stdenv.hostPlatform.node.arch} \
-          "$out"/libexec/t3code/node_modules/.pnpm/@transcribe-cpp+linux-${stdenv.hostPlatform.node.arch}-cpu-vulkan@*/node_modules/@transcribe-cpp/linux-${stdenv.hostPlatform.node.arch}-cpu-vulkan
-        autoPatchelf \
-          "$server"/libexec/t3code/node_modules/.pnpm/node-pty@*/node_modules/node-pty/prebuilds/linux-${stdenv.hostPlatform.node.arch} \
-          "$server"/libexec/t3code/node_modules/.pnpm/@koromix+koffi-linux-${stdenv.hostPlatform.node.arch}@*/node_modules/@koromix/koffi-linux-${stdenv.hostPlatform.node.arch}/linux_${stdenv.hostPlatform.node.arch} \
-          "$server"/libexec/t3code/node_modules/.pnpm/@transcribe-cpp+linux-${stdenv.hostPlatform.node.arch}-cpu-vulkan@*/node_modules/@transcribe-cpp/linux-${stdenv.hostPlatform.node.arch}-cpu-vulkan
+        for root in "$out" "$server"; do
+          store="$root/libexec/t3code/node_modules/.pnpm"
+          autoPatchelf \
+            "$store"/node-pty@*/node_modules/node-pty/prebuilds/linux-${stdenv.hostPlatform.node.arch} \
+            "$store"/@koromix+koffi-linux-${stdenv.hostPlatform.node.arch}@*/node_modules/@koromix/koffi-linux-${stdenv.hostPlatform.node.arch}/linux_${stdenv.hostPlatform.node.arch} \
+            "$store"/@transcribe-cpp+linux-${stdenv.hostPlatform.node.arch}-cpu-vulkan@*/node_modules/@transcribe-cpp/linux-${stdenv.hostPlatform.node.arch}-cpu-vulkan \
+            "$store"/onnxruntime-node@*/node_modules/onnxruntime-node/bin/napi-v6/linux/${stdenv.hostPlatform.node.arch}
+        done
       '';
 
       doInstallCheck = stdenv.buildPlatform.canExecute stdenv.hostPlatform;
@@ -233,6 +239,9 @@ let
             throw new Error("Native speech CPU backend is unavailable");
           }
         ' "$out/libexec/t3code/apps/server/node_modules/transcribe-cpp/dist/index.js"
+        # Electron does not load libstdc++, which the dictation cleanup model runtime needs.
+        ELECTRON_RUN_AS_NODE=1 ${lib.getExe electron_44} -e 'require(process.argv[1])' \
+          "$out/libexec/t3code/apps/server/node_modules/onnxruntime-node"
 
         HOME=$TMPDIR "$server/bin/t3" --version
         ${lib.getExe nodejs_26} --input-type=module -e '
@@ -247,7 +256,8 @@ let
 
       desktopItems = [
         (makeDesktopItem {
-          name = "t3code";
+          # The app sets this desktop file name, which Wayland compositors and portals use as its app ID.
+          name = "com.t3tools.T3Code";
           desktopName = "T3 Code (Beta)";
           comment = "Minimal web GUI for coding agents";
           exec = "t3code-desktop %U";
