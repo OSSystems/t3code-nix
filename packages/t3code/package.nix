@@ -256,7 +256,8 @@ let
 
       desktopItems = [
         (makeDesktopItem {
-          name = "t3code";
+          # The app sets this desktop file name, which Wayland compositors and portals use as its app ID.
+          name = "com.t3tools.T3Code";
           desktopName = "T3 Code (Beta)";
           comment = "Minimal web GUI for coding agents";
           exec = "t3code-desktop %U";
