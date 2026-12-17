@@ -1,7 +1,7 @@
-From d5b8b91f5b183121709a44159392d4b998e6512d Mon Sep 17 00:00:00 2001
+From 0e30429b8c4af5c0cf25011ea82b55670ff6fe0a Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:03:24 -0300
-Subject: [PATCH 06/15] feat: approve a project's .envrc once and load it
+Subject: [PATCH 06/13] feat: approve a project's .envrc once and load it
  automatically
 
 Loading only .envrc files allowed from a shell left every new worktree blocked until a setup

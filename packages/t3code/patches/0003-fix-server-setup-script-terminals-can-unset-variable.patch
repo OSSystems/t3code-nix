@@ -1,7 +1,7 @@
-From 40e02a20b783d69a3979cefe33848f89a58cfe6a Mon Sep 17 00:00:00 2001
+From 2bee84e694c11f4351d028a35489fe7d329970af Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:01:06 -0300
-Subject: [PATCH 03/15] fix(server): setup script terminals can unset variables
+Subject: [PATCH 03/13] fix(server): setup script terminals can unset variables
 
 A direnv environment can remove variables, such as a toolchain path an .envrc replaces, so a
 terminal launch needs a way to drop inherited keys. TerminalManager already removes the keys a

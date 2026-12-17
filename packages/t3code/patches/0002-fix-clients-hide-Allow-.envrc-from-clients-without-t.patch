@@ -1,7 +1,7 @@
-From c425559b6f2dfd3ee44ca3aa418aba855c8bd36f Mon Sep 17 00:00:00 2001
+From 557630cd827be22ebd8e3cfc3361eb333c9f6e80 Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:00:09 -0300
-Subject: [PATCH 02/15] fix(clients): hide Allow .envrc from clients without
+Subject: [PATCH 02/13] fix(clients): hide Allow .envrc from clients without
  the operate grant
 
 Allowing a project's .envrc is guarded by the orchestration operate grant,
