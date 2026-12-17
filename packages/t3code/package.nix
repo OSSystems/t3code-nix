@@ -31,6 +31,8 @@ let
       cargoHash = "sha256-VIwECY9es+86zTHN6nI+E8AakBn+1aB1+U0jbcV2H88=";
       # The nixpkgs webpki bump is already in this release.
       cargoPatches = [ ];
+      # The nixpkgs CVE-2026-145650 backport is already in this release.
+      patches = [ ];
     }).overrideAttrs
       (oldAttrs: {
         # 12.26 links its store compression against the system zstd.
