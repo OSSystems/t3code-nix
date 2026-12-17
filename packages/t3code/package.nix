@@ -183,13 +183,19 @@ let
         "*.ts"
         "*.mts"
         "*.cts"
-        "*.map"
         "*.json"
         "*.md"
       ];
 
       postInstall = (oldAttrs.postInstall or "") + ''
         find "$server/libexec/t3code" -xtype l -delete
+        for root in "$out" "$server"; do
+          find "$root/libexec/t3code" -name '*.map' -delete
+          # onnxruntime-node ships its runtime for every platform.
+          find "$root/libexec/t3code/node_modules/.pnpm" -type d \
+            -path '*/onnxruntime-node/bin/napi-v6/*/*' ! -path '*/napi-v6/*/*/*' \
+            ! -path '*/napi-v6/linux/${stdenv.hostPlatform.node.arch}' -prune -exec rm -r {} +
+        done
         makeWrapper ${lib.getExe nodejs_26} "$server/bin/t3" \
           --add-flags "$server/libexec/t3code/apps/server/dist/bin.mjs"
         # The linker adds $out/lib to the wrapper's rpath, which would keep the desktop app.
