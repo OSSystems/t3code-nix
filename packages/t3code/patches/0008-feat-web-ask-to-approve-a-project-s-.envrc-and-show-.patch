@@ -1,7 +1,7 @@
-From f0ce9a5aeac09c77d6b15f954c34f3464704765c Mon Sep 17 00:00:00 2001
+From e472287ff66a0898284f697df283982668c516d4 Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:06:11 -0300
-Subject: [PATCH 08/15] feat(web): ask to approve a project's .envrc and show
+Subject: [PATCH 08/13] feat(web): ask to approve a project's .envrc and show
  whether direnv is on
 
 A banner above the composer shows the .envrc, or the diff of a change, to approve, turn off, or

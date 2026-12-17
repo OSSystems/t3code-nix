@@ -57,13 +57,10 @@ let
     ./patches/0007-feat-server-worktree-setup-scripts-start-with-the-di.patch
     ./patches/0008-feat-web-ask-to-approve-a-project-s-.envrc-and-show-.patch
     ./patches/0009-feat-mobile-ask-to-approve-a-project-s-.envrc-and-ad.patch
-    ./patches/0010-docs-explain-how-project-.envrc-approval-works.patch
-    ./patches/0011-feat-muse-Muse-agents-start-with-the-project-s-diren.patch
-    ./patches/0012-feat-server-Git-hooks-start-with-the-project-s-diren.patch
-    ./patches/0013-feat-choose-the-flake-dev-shell-a-project-s-direnv-e.patch
-    ./patches/0014-feat-server-the-host-can-manage-the-agents-memory.patch
-    ./patches/0015-fix-server-agents-get-the-.envrc-PATH-after-the-serv.patch
-    ./patches/0016-fix-desktop-show-the-themed-application-menu-on-a-lo.patch
+    ./patches/0010-feat-muse-Muse-agents-start-with-the-project-s-diren.patch
+    ./patches/0011-feat-server-Git-hooks-start-with-the-project-s-diren.patch
+    ./patches/0012-feat-choose-the-flake-dev-shell-a-project-s-direnv-e.patch
+    ./patches/0013-fix-server-agents-get-the-.envrc-PATH-after-the-serv.patch
   ];
 
   captureHelpers = lib.genAttrs [ "kde" "hyprland" ] (
