@@ -20,7 +20,7 @@
 }:
 
 let
-  version = "0.1.16";
+  version = "0.1.17";
 
   # v0.1.15 pins pnpm 12.26.0. nixpkgs' pnpm 12.9.0 rejects its lockfile: it compares the
   # catalog specifier of an overridden dependency (undici) against the wrong side.
@@ -46,7 +46,7 @@ let
     owner = "pingdotgg";
     repo = "t3code";
     tag = "v${version}";
-    hash = "sha256-g7iwYrCBnxcIZ/oOC7JmHyY3Z32dVq6R5j0+1MJtw8M=";
+    hash = "sha256-S9Rq49GulW3bryT66IfT1wvAtw5zswnT8JvfPwgxazM=";
   };
 
   patches = [
@@ -278,7 +278,7 @@ let
           pnpmWorkspaces
           ;
         fetcherVersion = 4;
-        hash = "sha256-1XoFlocX3y1ooVNEarvs5JI2STwzPNSq1b9RnJT9m84=";
+        hash = "sha256-vZbEW313ZUKb8uDD+ThHd+w6zbgOYxXB7JPHgMj3Vqk=";
       };
 
       passthru = (oldAttrs.passthru or { }) // {

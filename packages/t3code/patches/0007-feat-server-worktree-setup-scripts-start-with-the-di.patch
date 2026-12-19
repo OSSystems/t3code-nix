@@ -1,4 +1,4 @@
-From 009347f831c873b0f28e66b1362474c94e7c7545 Mon Sep 17 00:00:00 2001
+From dd73906ee005e6a62a754bd66e465e0a513e4ede Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:04:42 -0300
 Subject: [PATCH 07/13] feat(server): worktree setup scripts start with the
@@ -21,18 +21,18 @@ stage and setup continues.
  apps/mobile/src/i18n/translations/ru.json     |  1 +
  apps/mobile/src/i18n/translations/sv.json     |  1 +
  apps/mobile/src/i18n/translations/zh.json     |  1 +
- .../ThreadLaunchService.test.ts               | 65 +++++++++++++++++++
- .../orchestration-v2/ThreadLaunchService.ts   | 57 +++++++++++++++-
+ .../ThreadLaunchService.test.ts               | 74 +++++++++++++++++++
+ .../orchestration-v2/ThreadLaunchService.ts   | 59 ++++++++++++++-
  .../src/project/ProjectSetupScriptRunner.ts   | 10 +++
  packages/client-runtime/src/contractLabels.ts |  1 +
- packages/contracts/src/worktreeSetup.ts       |  4 ++
- 18 files changed, 148 insertions(+), 2 deletions(-)
+ packages/contracts/src/worktreeSetup.ts       |  4 +
+ 18 files changed, 159 insertions(+), 2 deletions(-)
 
 diff --git a/apps/mobile-nitro/src/features/thread/WorktreeSetupCard.tsx b/apps/mobile-nitro/src/features/thread/WorktreeSetupCard.tsx
-index f24f6c3508f..9445eb21120 100644
+index d069d83e7e..3e6cd625a9 100644
 --- a/apps/mobile-nitro/src/features/thread/WorktreeSetupCard.tsx
 +++ b/apps/mobile-nitro/src/features/thread/WorktreeSetupCard.tsx
-@@ -99,6 +99,7 @@ const stageLabels = {
+@@ -113,6 +113,7 @@ const stageLabels = {
    fetch: msg("Fetch base branch"),
    checkout: msg("Check out files"),
    submodules: msg("Init submodules"),
@@ -41,10 +41,10 @@ index f24f6c3508f..9445eb21120 100644
    agent: msg("Start agent"),
  } as const satisfies Record<WorktreeSetupStage["id"], string>;
 diff --git a/apps/mobile/src/features/threads/worktree-setup-card.tsx b/apps/mobile/src/features/threads/worktree-setup-card.tsx
-index 228ebcea17c..65b58398f0f 100644
+index 9952c3bb33..a9836b4720 100644
 --- a/apps/mobile/src/features/threads/worktree-setup-card.tsx
 +++ b/apps/mobile/src/features/threads/worktree-setup-card.tsx
-@@ -45,6 +45,7 @@ const stageLabels = {
+@@ -61,6 +61,7 @@ const stageLabels = {
    fetch: msg("Fetch base branch"),
    checkout: msg("Check out files"),
    submodules: msg("Init submodules"),
@@ -53,10 +53,10 @@ index 228ebcea17c..65b58398f0f 100644
    agent: msg("Start agent"),
  } as const satisfies Record<WorktreeSetupStage["id"], string>;
 diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
-index cf2a6feed4b..45bc0fece02 100644
+index 0c8cea4c52..b28dc0f24f 100644
 --- a/apps/mobile/src/i18n/translations/de.json
 +++ b/apps/mobile/src/i18n/translations/de.json
-@@ -3932,6 +3932,7 @@
+@@ -3975,6 +3975,7 @@
    "246f4ced8ab2303e": "Basis-Branch fetchen",
    "3086508951da85a5": "Dateien auschecken",
    "fcf990eb937638a9": "Submodule initialisieren",
@@ -65,10 +65,10 @@ index cf2a6feed4b..45bc0fece02 100644
    "aeeabf2cdf4cabc9": "Agent starten",
    "60ba55c0bc79472b": "ausstehend",
 diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
-index 845165808b8..c7968a05fb9 100644
+index 3658f6f6d6..51ca8aca7e 100644
 --- a/apps/mobile/src/i18n/translations/en.json
 +++ b/apps/mobile/src/i18n/translations/en.json
-@@ -3901,6 +3901,7 @@
+@@ -3935,6 +3935,7 @@
    "246f4ced8ab2303e": "Fetch base branch",
    "3086508951da85a5": "Check out files",
    "fcf990eb937638a9": "Init submodules",
@@ -77,10 +77,10 @@ index 845165808b8..c7968a05fb9 100644
    "aeeabf2cdf4cabc9": "Start agent",
    "60ba55c0bc79472b": "pending",
 diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
-index 4f684bc9c42..bd602d47ff4 100644
+index 1afcebd583..b41f5b00a9 100644
 --- a/apps/mobile/src/i18n/translations/es.json
 +++ b/apps/mobile/src/i18n/translations/es.json
-@@ -3963,6 +3963,7 @@
+@@ -4003,6 +4003,7 @@
    "246f4ced8ab2303e": "Obtener la rama base",
    "3086508951da85a5": "Hacer checkout de archivos",
    "fcf990eb937638a9": "Inicializar submódulos",
@@ -89,10 +89,10 @@ index 4f684bc9c42..bd602d47ff4 100644
    "aeeabf2cdf4cabc9": "Iniciar agente",
    "60ba55c0bc79472b": "pendiente",
 diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
-index 08dc7a0dc82..35b66254e31 100644
+index b2d82c36ae..2758cc22c9 100644
 --- a/apps/mobile/src/i18n/translations/fr.json
 +++ b/apps/mobile/src/i18n/translations/fr.json
-@@ -3976,6 +3976,7 @@
+@@ -4016,6 +4016,7 @@
    "246f4ced8ab2303e": "Récupérer la branche de base",
    "3086508951da85a5": "Extraire les fichiers",
    "fcf990eb937638a9": "Initialiser les sous-modules",
@@ -101,10 +101,10 @@ index 08dc7a0dc82..35b66254e31 100644
    "aeeabf2cdf4cabc9": "Démarrer l’agent",
    "60ba55c0bc79472b": "en attente",
 diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
-index 1b2dc5a59f3..7c504d76023 100644
+index 94e221c0bf..a29954704d 100644
 --- a/apps/mobile/src/i18n/translations/ja.json
 +++ b/apps/mobile/src/i18n/translations/ja.json
-@@ -3829,6 +3829,7 @@
+@@ -3867,6 +3867,7 @@
    "246f4ced8ab2303e": "ベースブランチをフェッチ",
    "3086508951da85a5": "ファイルをチェックアウト",
    "fcf990eb937638a9": "サブモジュールを初期化",
@@ -113,10 +113,10 @@ index 1b2dc5a59f3..7c504d76023 100644
    "aeeabf2cdf4cabc9": "エージェントを開始",
    "60ba55c0bc79472b": "保留中",
 diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
-index fdbe939b081..5a04e091d9f 100644
+index 83b7efd392..2a60a41ad3 100644
 --- a/apps/mobile/src/i18n/translations/ko.json
 +++ b/apps/mobile/src/i18n/translations/ko.json
-@@ -3843,6 +3843,7 @@
+@@ -3881,6 +3881,7 @@
    "246f4ced8ab2303e": "기준 브랜치 가져오기",
    "3086508951da85a5": "파일 체크아웃",
    "fcf990eb937638a9": "하위 모듈 초기화",
@@ -125,10 +125,10 @@ index fdbe939b081..5a04e091d9f 100644
    "aeeabf2cdf4cabc9": "에이전트 시작",
    "60ba55c0bc79472b": "대기 중",
 diff --git a/apps/mobile/src/i18n/translations/pl.json b/apps/mobile/src/i18n/translations/pl.json
-index 1d28e1aefe7..2bbf3d5a65a 100644
+index 68bf67c077..e12f970db9 100644
 --- a/apps/mobile/src/i18n/translations/pl.json
 +++ b/apps/mobile/src/i18n/translations/pl.json
-@@ -4081,6 +4081,7 @@
+@@ -4122,6 +4122,7 @@
    "246f4ced8ab2303e": "Pobierz gałąź bazową",
    "3086508951da85a5": "Checkout plików",
    "fcf990eb937638a9": "Zainicjalizuj submoduły",
@@ -137,10 +137,10 @@ index 1d28e1aefe7..2bbf3d5a65a 100644
    "aeeabf2cdf4cabc9": "Uruchom agenta",
    "60ba55c0bc79472b": "oczekuje",
 diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
-index 65bf0d9daa2..07c157f5519 100644
+index effd5a32e2..0e2df27d3f 100644
 --- a/apps/mobile/src/i18n/translations/pt-BR.json
 +++ b/apps/mobile/src/i18n/translations/pt-BR.json
-@@ -3957,6 +3957,7 @@
+@@ -3997,6 +3997,7 @@
    "246f4ced8ab2303e": "Buscar o branch base",
    "3086508951da85a5": "Fazer checkout dos arquivos",
    "fcf990eb937638a9": "Inicializar submódulos",
@@ -149,10 +149,10 @@ index 65bf0d9daa2..07c157f5519 100644
    "aeeabf2cdf4cabc9": "Iniciar agente",
    "60ba55c0bc79472b": "pendente",
 diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
-index f3fd4899a17..8f89192e8c7 100644
+index 46e0d24c5d..10fb80ac66 100644
 --- a/apps/mobile/src/i18n/translations/ru.json
 +++ b/apps/mobile/src/i18n/translations/ru.json
-@@ -4060,6 +4060,7 @@
+@@ -4101,6 +4101,7 @@
    "246f4ced8ab2303e": "Получение базовой ветки",
    "3086508951da85a5": "Извлечение файлов",
    "fcf990eb937638a9": "Инициализация подмодулей",
@@ -161,10 +161,10 @@ index f3fd4899a17..8f89192e8c7 100644
    "aeeabf2cdf4cabc9": "Запуск агента",
    "60ba55c0bc79472b": "ожидает",
 diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
-index 2337020e1b0..9353ea18b0c 100644
+index fa3927f474..d5a7404b7b 100644
 --- a/apps/mobile/src/i18n/translations/sv.json
 +++ b/apps/mobile/src/i18n/translations/sv.json
-@@ -3929,6 +3929,7 @@
+@@ -3972,6 +3972,7 @@
    "246f4ced8ab2303e": "Hämta basgren",
    "3086508951da85a5": "Checka ut filer",
    "fcf990eb937638a9": "Initiera submoduler",
@@ -173,10 +173,10 @@ index 2337020e1b0..9353ea18b0c 100644
    "aeeabf2cdf4cabc9": "Starta agent",
    "60ba55c0bc79472b": "väntar",
 diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
-index d50311c34ac..1c5d712cb05 100644
+index 52f20dad9a..8381c69c3b 100644
 --- a/apps/mobile/src/i18n/translations/zh.json
 +++ b/apps/mobile/src/i18n/translations/zh.json
-@@ -3738,6 +3738,7 @@
+@@ -3772,6 +3772,7 @@
    "246f4ced8ab2303e": "获取基准分支",
    "3086508951da85a5": "检出文件",
    "fcf990eb937638a9": "初始化子模块",
@@ -185,41 +185,45 @@ index d50311c34ac..1c5d712cb05 100644
    "aeeabf2cdf4cabc9": "启动智能体",
    "60ba55c0bc79472b": "等待中",
 diff --git a/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts b/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
-index 8071f3408bf..f306a10bdd4 100644
+index cde4cf2810..7232a38d3a 100644
 --- a/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
 +++ b/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
-@@ -52,6 +52,8 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
- import * as ProjectStore from "./ProjectStore.ts";
+@@ -23,9 +23,12 @@ import * as Stream from "effect/Stream";
+ import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
+ import * as ServerConfig from "../config.ts";
+ import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
++import * as ProjectEnvironmentService from "../project/ProjectEnvironmentService.ts";
++import * as ProjectEnvironmentTestkit from "../project/ProjectEnvironmentService.testkit.ts";
  import * as ProjectService from "../project/ProjectService.ts";
  import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
-+import * as ProjectEnvironmentService from "../project/ProjectEnvironmentService.ts";
+ import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 +import * as DirenvEnvironment from "../provider/DirenvEnvironment.ts";
- import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
- import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
- import * as ServerSettings from "../serverSettings.ts";
-@@ -160,6 +162,9 @@ interface HarnessOptions {
-     dispatch: ThreadManagement.ThreadManagementService["Service"]["dispatch"],
-   ) => ReturnType<ThreadManagement.ThreadManagementService["Service"]["dispatch"]>;
-   readonly isGitRepository?: CheckpointStore.CheckpointStore["Service"]["isGitRepository"];
+ import type * as ServerSettings from "../serverSettings.ts";
+ import * as TextGeneration from "../textGeneration/TextGeneration.ts";
+ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+@@ -63,6 +66,9 @@ interface LaunchFixtureOptions {
+   readonly taskFolders?: Layer.Layer<TaskFolders.TaskFolders>;
+   readonly generateBranchName?: TextGeneration.TextGeneration["Service"]["generateBranchName"];
+   readonly serverSettings?: Parameters<typeof ServerSettings.layerTest>[0];
 +  readonly projectEnvironment?: Layer.Layer<
 +    DirenvEnvironment.DirenvEnvironment | ProjectEnvironmentService.ProjectEnvironmentService
 +  >;
  }
  
- function makeHarness(options: HarnessOptions = {}) {
-@@ -271,6 +276,7 @@ function makeHarness(options: HarnessOptions = {}) {
-         isScratchProject: () => Effect.succeed(false),
-         folderForThread: () => Effect.succeedNone,
-       }),
+ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
+@@ -141,6 +147,7 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
+         }),
+       ),
+     ),
 +    options.projectEnvironment ?? Layer.empty,
-   );
-   const interceptDispatch = options.dispatch;
-   const layerLaunchThreads =
-@@ -2483,6 +2489,65 @@ it.effect("shared intake preserves durable attachment bytes after a lost launch
-   }).pipe(Effect.provide(Layer.mergeAll(harness.layer, layerFiles)));
- });
+   ).pipe(Layer.provideMerge(base));
+   const layerLaunch = Layer.fresh(ThreadLaunch.layer).pipe(Layer.provideMerge(overrides));
+   return {
+@@ -632,6 +639,73 @@ it.live("a plain worktree checkout skips project setup scripts for links below f
+   }),
+ );
  
-+it.effect.each([
++it.live.each([
 +  {
 +    worktree: "has an .envrc",
 +    load: {
@@ -237,55 +241,63 @@ index 8071f3408bf..f306a10bdd4 100644
 +    stages: [],
 +  },
 +])("loads the direnv environment before setup when the worktree $worktree", (row) =>
-+  Effect.gen(function* () {
-+    const entered = yield* Deferred.make<ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput>();
-+    const harness = makeHarness({
-+      runSetup: (input) => Deferred.succeed(entered, input).pipe(Effect.andThen(Effect.never)),
-+      projectEnvironment: Layer.mergeAll(
-+        Layer.mock(ProjectEnvironmentService.ProjectEnvironmentService)({
-+          enabled: () => Effect.succeed(true),
-+          prepare: () => Effect.succeed(true),
-+        }),
-+        Layer.mock(DirenvEnvironment.DirenvEnvironment)({ load: () => Effect.succeed(row.load) }),
-+      ),
-+    });
-+    yield* Effect.gen(function* () {
-+      const launches = yield* ThreadLaunch.ThreadLaunchService;
-+      const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
-+      const launched = yield* launches.launch(
-+        launchInput({
-+          command: "launch:direnv-setup",
-+          thread: "thread:direnv-setup",
-+          message: "Start",
-+          workspace: { type: "worktree", baseRef: "main" },
-+        }),
-+      );
-+      const setup = yield* Deferred.await(entered);
-+      assert.deepEqual(setup.environment, row.environment);
-+      const stages = (yield* tracker.get(launched.threadId))?.stages ?? [];
-+      assert.deepEqual(
-+        stages.map((stage) => [stage.id, stage.status]),
-+        [
-+          ["fetch", "skipped"],
-+          ["checkout", "done"],
-+          ["submodules", "skipped"],
-+          ...row.stages,
-+          ["setup-script", "running"],
-+          ["agent", "pending"],
-+        ],
-+      );
-+    }).pipe(Effect.provide(harness.layer));
-+  }),
++  withGitRepo("launch-direnv-setup-", ({ repo }) =>
++    Effect.gen(function* () {
++      const entered =
++        yield* Deferred.make<ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput>();
++      const fixture = makeLaunchFixture({
++        workspaceRoot: repo,
++        runSetup: (input) => Deferred.succeed(entered, input).pipe(Effect.andThen(Effect.never)),
++        projectEnvironment: Layer.mergeAll(
++          ProjectEnvironmentTestkit.layerApproved(),
++          Layer.succeed(
++            DirenvEnvironment.DirenvEnvironment,
++            DirenvEnvironment.DirenvEnvironment.of({
++              load: () => Effect.succeed(row.load),
++              allow: () => Effect.succeed({ _tag: "Allowed" }),
++              inspect: () => Effect.succeedNone,
++            }),
++          ),
++        ),
++      });
++      yield* Effect.gen(function* () {
++        const launches = yield* ThreadLaunch.ThreadLaunchService;
++        const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
++        const launched = yield* launches.launch(
++          launchInput({
++            command: "command:launch:direnv-setup",
++            thread: "thread:direnv-setup",
++            message: "Start",
++            workspace: { type: "worktree", baseRef: "main" },
++          }),
++        );
++        const setup = yield* Deferred.await(entered);
++        assert.deepEqual(setup.environment, row.environment);
++        const stages = (yield* tracker.get(launched.threadId))?.stages ?? [];
++        assert.deepEqual(
++          stages.map((stage) => [stage.id, stage.status]),
++          [
++            ["fetch", "skipped"],
++            ["checkout", "done"],
++            ["submodules", "skipped"],
++            ...row.stages,
++            ["setup-script", "running"],
++            ["agent", "pending"],
++          ],
++        );
++      }).pipe(Effect.provide(fixture.layer));
++    }),
++  ),
 +);
 +
- it.effect("cancels tracked setup before provider work is released", () =>
-   Effect.gen(function* () {
-     const entered = yield* Deferred.make<void>();
+ it.live(
+   "cancels tracked worktree setup before provider work is released and cleans up the worktree",
+   () =>
 diff --git a/apps/server/src/orchestration-v2/ThreadLaunchService.ts b/apps/server/src/orchestration-v2/ThreadLaunchService.ts
-index ab54a340e28..3ada988b320 100644
+index 728861f6b2..0775ae350a 100644
 --- a/apps/server/src/orchestration-v2/ThreadLaunchService.ts
 +++ b/apps/server/src/orchestration-v2/ThreadLaunchService.ts
-@@ -55,9 +55,11 @@ import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
+@@ -60,9 +60,11 @@ import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
  import * as GitWorkflow from "../git/GitWorkflowService.ts";
  import type * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
  import { parseGitCloneProgressLine } from "../project/gitCloneProgress.ts";
@@ -297,7 +309,7 @@ index ab54a340e28..3ada988b320 100644
  import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
  import * as ServerSettings from "../serverSettings.ts";
  import * as TextGeneration from "../textGeneration/TextGeneration.ts";
-@@ -343,10 +345,50 @@ const make = Effect.gen(function* () {
+@@ -370,10 +372,50 @@ const make = Effect.gen(function* () {
      strategy.type === "root" && strategy.branch === undefined
        ? git.currentBranch(workspaceRoot).pipe(Effect.orElseSucceed(() => null))
        : Effect.succeed(strategy.branch ?? null);
@@ -348,7 +360,7 @@ index ab54a340e28..3ada988b320 100644
    const mapError =
      (input: PreparationInput, operation: ThreadLaunchError["operation"], threadId?: ThreadId) =>
      (cause: unknown) =>
-@@ -683,12 +725,18 @@ const make = Effect.gen(function* () {
+@@ -713,12 +755,20 @@ const make = Effect.gen(function* () {
      // Stop background renames before forgetting worktrees; completed renames record them again.
      let branchRename: Fiber.Fiber<unknown> | null = null;
      let stopBranchName: Effect.Effect<void> = Effect.void;
@@ -363,12 +375,14 @@ index ab54a340e28..3ada988b320 100644
          threadId,
          branch: input.workspaceStrategy.branch ?? null,
          baseRef: input.workspaceStrategy.baseRef,
--        stages: ["fetch", "checkout", "submodules", "setup-script", "agent"],
-+        stages: ["fetch", "checkout", "submodules", ...environmentStage, "setup-script", "agent"],
+-        stages: WORKTREE_SETUP_STAGE_ORDER,
++        stages: loadsEnvironment
++          ? WORKTREE_SETUP_STAGE_ORDER
++          : WORKTREE_SETUP_STAGE_ORDER.filter((stage) => stage !== "environment"),
+         ...(input.projectCheckStartedAt && { projectCheckStartedAt: input.projectCheckStartedAt }),
          fiber: yield* Effect.fiber,
        });
-     } else if (reused !== undefined) {
-@@ -696,7 +744,7 @@ const make = Effect.gen(function* () {
+@@ -727,7 +777,7 @@ const make = Effect.gen(function* () {
          threadId,
          branch: input.workspaceStrategy.branch ?? null,
          baseRef: reused.baseRef,
@@ -377,7 +391,7 @@ index ab54a340e28..3ada988b320 100644
          fiber: yield* Effect.fiber,
        });
      }
-@@ -1157,6 +1205,10 @@ const make = Effect.gen(function* () {
+@@ -1194,6 +1244,10 @@ const make = Effect.gen(function* () {
            })
            .pipe(Effect.mapError(mapError(input, "update-thread", threadId)));
        }
@@ -388,7 +402,7 @@ index ab54a340e28..3ada988b320 100644
        yield* setupTracker.stageStatus(threadId, "setup-script", "running");
        const setup =
          worktreePath === null || (yield* projectCommandsNow) !== "permitted"
-@@ -1170,6 +1222,7 @@ const make = Effect.gen(function* () {
+@@ -1207,6 +1261,7 @@ const make = Effect.gen(function* () {
                  canWriteCommand: projectCommandsNow.pipe(
                    Effect.map((policy) => policy === "permitted"),
                  ),
@@ -397,7 +411,7 @@ index ab54a340e28..3ada988b320 100644
                    ? {
                        observeCompletion: {
 diff --git a/apps/server/src/project/ProjectSetupScriptRunner.ts b/apps/server/src/project/ProjectSetupScriptRunner.ts
-index 231ea6e6b0f..3ab2b294721 100644
+index c14c58db34..4804e736d6 100644
 --- a/apps/server/src/project/ProjectSetupScriptRunner.ts
 +++ b/apps/server/src/project/ProjectSetupScriptRunner.ts
 @@ -82,6 +82,8 @@ export interface ProjectSetupScriptRunnerInput {
@@ -409,7 +423,7 @@ index 231ea6e6b0f..3ab2b294721 100644
  }
  
  export class ProjectSetupScriptOperationError extends Schema.TaggedError<ProjectSetupScriptOperationError>()(
-@@ -539,7 +541,14 @@ export const make = Effect.gen(function* () {
+@@ -555,7 +557,14 @@ export const make = Effect.gen(function* () {
        );
      }
      const cwd = input.worktreePath;
@@ -424,7 +438,7 @@ index 231ea6e6b0f..3ab2b294721 100644
        ...projectScriptRuntimeEnv({
          project: { cwd: project.workspaceRoot },
          worktreePath: input.worktreePath,
-@@ -579,6 +588,7 @@ export const make = Effect.gen(function* () {
+@@ -595,6 +604,7 @@ export const make = Effect.gen(function* () {
              cwd,
              worktreePath: input.worktreePath,
              env: { ...env, NO_COLOR: "1", FORCE_COLOR: "0" },
@@ -433,10 +447,10 @@ index 231ea6e6b0f..3ab2b294721 100644
            { closeOnInterrupt: true },
          )
 diff --git a/packages/client-runtime/src/contractLabels.ts b/packages/client-runtime/src/contractLabels.ts
-index acbe2d27f09..4f396e03bac 100644
+index acff8af792..4f248e792c 100644
 --- a/packages/client-runtime/src/contractLabels.ts
 +++ b/packages/client-runtime/src/contractLabels.ts
-@@ -26,6 +26,7 @@ const WORKTREE_SETUP_STAGE_LABELS: Readonly<Record<string, string>> = {
+@@ -27,6 +27,7 @@ const WORKTREE_SETUP_STAGE_LABELS: Readonly<Record<string, string>> = {
    "Fetch base branch": msg("Fetch base branch"),
    "Check out files": msg("Check out files"),
    "Init submodules": msg("Init submodules"),
@@ -445,10 +459,10 @@ index acbe2d27f09..4f396e03bac 100644
    "Start agent": msg("Start agent"),
  };
 diff --git a/packages/contracts/src/worktreeSetup.ts b/packages/contracts/src/worktreeSetup.ts
-index dc027ccb668..4c95f2ca003 100644
+index 142d574f88..af0be35b64 100644
 --- a/packages/contracts/src/worktreeSetup.ts
 +++ b/packages/contracts/src/worktreeSetup.ts
-@@ -17,6 +17,7 @@ export const WorktreeSetupStageId = Schema.Literals([
+@@ -18,6 +18,7 @@ export const WorktreeSetupStageId = Schema.Literals([
    "fetch",
    "checkout",
    "submodules",
@@ -456,7 +470,7 @@ index dc027ccb668..4c95f2ca003 100644
    "setup-script",
    "agent",
  ]);
-@@ -91,6 +92,7 @@ export const WORKTREE_SETUP_STAGE_ORDER: ReadonlyArray<WorktreeSetupStageId> = [
+@@ -94,6 +95,7 @@ export const WORKTREE_SETUP_STAGE_ORDER: ReadonlyArray<WorktreeSetupStageId> = [
    "fetch",
    "checkout",
    "submodules",
@@ -464,7 +478,7 @@ index dc027ccb668..4c95f2ca003 100644
    "setup-script",
    "agent",
  ];
-@@ -103,6 +105,8 @@ export function worktreeSetupStageLabel(id: WorktreeSetupStageId): string {
+@@ -120,6 +122,8 @@ export function worktreeSetupStageLabel(id: WorktreeSetupStageId): string {
        return "Check out files";
      case "submodules":
        return "Init submodules";
