@@ -1,4 +1,4 @@
-From 557630cd827be22ebd8e3cfc3361eb333c9f6e80 Mon Sep 17 00:00:00 2001
+From 797e082780362c9fce46cabc0b92c3475083fa35 Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:00:09 -0300
 Subject: [PATCH 02/13] fix(clients): hide Allow .envrc from clients without
@@ -10,16 +10,15 @@ session only learned it couldn't act after clicking. The buttons now read
 the command's permission for the thread's environment and stay hidden
 without the grant; the warning itself still shows.
 ---
- .../src/features/threads/thread-work-log.tsx      |  3 +++
- .../src/components/chat/TimelineWorkEntryRow.tsx  |  5 +++++
- .../src/state/commandPermissions.test.ts          | 15 +++++++++++++++
- 3 files changed, 23 insertions(+)
+ apps/mobile/src/features/threads/thread-work-log.tsx  | 3 +++
+ apps/web/src/components/chat/TimelineWorkEntryRow.tsx | 5 +++++
+ 2 files changed, 8 insertions(+)
 
 diff --git a/apps/mobile/src/features/threads/thread-work-log.tsx b/apps/mobile/src/features/threads/thread-work-log.tsx
-index 9266909ee08..0a167bd5271 100644
+index bca02c313e..b6072ed9f2 100644
 --- a/apps/mobile/src/features/threads/thread-work-log.tsx
 +++ b/apps/mobile/src/features/threads/thread-work-log.tsx
-@@ -1014,6 +1014,9 @@ function AllowDirenvButton(props: {
+@@ -1039,6 +1039,9 @@ function AllowDirenvButton(props: {
    const [state, setState] = useState<"idle" | "pending" | "allowed">(() =>
      allowedDirenvWarnings.has(props.warningId) ? "allowed" : "idle",
    );
@@ -30,10 +29,10 @@ index 9266909ee08..0a167bd5271 100644
      <Pressable
        accessibilityRole="button"
 diff --git a/apps/web/src/components/chat/TimelineWorkEntryRow.tsx b/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
-index 4dca6958a47..86e83db0d4b 100644
+index 1c5248bdc2..0d003a0370 100644
 --- a/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
 +++ b/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
-@@ -373,6 +373,11 @@ function AllowDirenvButton({
+@@ -382,6 +382,11 @@ function AllowDirenvButton({
    const [state, setState] = useState<"idle" | "pending" | "allowed">(() =>
      allowedDirenvWarnings.has(warningId) ? "allowed" : "idle",
    );
@@ -45,32 +44,6 @@ index 4dca6958a47..86e83db0d4b 100644
    const onClick = async (event: MouseEvent<HTMLButtonElement>) => {
      event.stopPropagation();
      setState("pending");
-diff --git a/packages/client-runtime/src/state/commandPermissions.test.ts b/packages/client-runtime/src/state/commandPermissions.test.ts
-index cc359d08fd2..f1618cd7730 100644
---- a/packages/client-runtime/src/state/commandPermissions.test.ts
-+++ b/packages/client-runtime/src/state/commandPermissions.test.ts
-@@ -122,6 +122,21 @@ describe("command permissions", () => {
-     }),
-   );
- 
-+  it.effect("requires the destination operate grant to allow a project's .envrc", () =>
-+    Effect.gen(function* () {
-+      const registry = yield* setup;
-+      const allow = createCommandPermissions(runtime, WS_METHODS.projectEnvironmentAllowDirenv);
-+      registry.set(sessions(env), AsyncResult.success(grant(false)));
-+      expect(registry.get(allow.permissionAtom(env))).toBe(false);
-+      expect((yield* allow.authorize(registry, env).pipe(Effect.flip))._tag).toBe(
-+        "EnvironmentAuthorizationError",
-+      );
-+      registry.set(sessions(env), AsyncResult.success(grant(true)));
-+      expect(registry.get(allow.permissionAtom(env))).toBe(true);
-+      yield* allow.authorize(registry, env);
-+    }),
-+  );
-+
-   it.effect.each([
-     {
-       method: WS_METHODS.serverCheckSecretSource,
 -- 
 2.56.1
 

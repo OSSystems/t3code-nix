@@ -1,4 +1,4 @@
-From c34d80e2c25e09b32ce578dec7cc22eb23f08018 Mon Sep 17 00:00:00 2001
+From 3582ed2c3eb9fb20633ac26c2cb5afe3c98a90ef Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.com.br>
 Date: Fri, 30 Oct 2026 09:10:55 -0300
 Subject: [PATCH 10/13] feat(muse): Muse agents start with the project's direnv
@@ -11,10 +11,10 @@ thread's direnv environment, so tools a project provides through its .envrc were
  1 file changed, 2 insertions(+), 1 deletion(-)
 
 diff --git a/packages/provider-muse/src/server/adapter.ts b/packages/provider-muse/src/server/adapter.ts
-index a5bbe4c65e1..262bf93b694 100644
+index d4ad63c236..fc8abff76b 100644
 --- a/packages/provider-muse/src/server/adapter.ts
 +++ b/packages/provider-muse/src/server/adapter.ts
-@@ -40,6 +40,7 @@ import * as Semaphore from "effect/Semaphore";
+@@ -39,6 +39,7 @@ import * as Semaphore from "effect/Semaphore";
  import * as Scope from "effect/Scope";
  import * as Stream from "effect/Stream";
  
@@ -22,15 +22,15 @@ index a5bbe4c65e1..262bf93b694 100644
  import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
  import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
  import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-@@ -1798,7 +1799,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
+@@ -1717,7 +1718,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
          const mcpSession = yield* mcpSessions.read(input.threadId);
          const environment = McpProviderSession.withAgentDeviceEnvironment(
            {
 -            ...options.environment,
 +            ...DirenvEnvironment.withThreadDirenvEnvironment(options.environment, input.threadId),
+             ...ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy),
              // PortScanner.AGENT_THREAD_ENV, as a literal because this package cannot reach apps/server.
              T3CODE_THREAD_ID: input.threadId,
-           },
 -- 
 2.56.1
 

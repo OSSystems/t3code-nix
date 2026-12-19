@@ -1,4 +1,4 @@
-From 2613695ad520d251fbc8175232e099843cb870e1 Mon Sep 17 00:00:00 2001
+From 5512fe4b50eb10d5fef96403b9199bae7a2508eb Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:01:40 -0300
 Subject: [PATCH 05/13] feat(server): Codex runs one shared process per project
@@ -9,15 +9,15 @@ project; threads with a stored session id keep it.
 ---
  .../Orchestrator.control-reads.test.ts        | 44 +++++++++++++++++++
  .../src/orchestration-v2/Orchestrator.ts      |  7 +++
- .../ProviderSessionManager.test.ts            |  2 +
+ .../ProviderSessionManager.test.ts            |  6 +++
  .../provider-core/src/server/IdAllocator.ts   |  9 +++-
- 4 files changed, 61 insertions(+), 1 deletion(-)
+ 4 files changed, 65 insertions(+), 1 deletion(-)
 
 diff --git a/apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts b/apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts
-index d8f8af83d0d..a681ef2297e 100644
+index c39ab51d04..edfed2abfb 100644
 --- a/apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts
 +++ b/apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts
-@@ -506,6 +506,50 @@ it.effect("a change to a thread's tool overrides waits for its work and replaces
+@@ -546,6 +546,50 @@ it.effect("a change to a thread's tool overrides waits for its work and replaces
    }).pipe(Effect.provide(layerTest)),
  );
  
@@ -69,11 +69,11 @@ index d8f8af83d0d..a681ef2297e 100644
    Effect.gen(function* () {
      const orchestrator = yield* Orchestrator.OrchestratorV2;
 diff --git a/apps/server/src/orchestration-v2/Orchestrator.ts b/apps/server/src/orchestration-v2/Orchestrator.ts
-index 40e442a322c..005226fdfd1 100644
+index acee4c85bc..7d53d66e73 100644
 --- a/apps/server/src/orchestration-v2/Orchestrator.ts
 +++ b/apps/server/src/orchestration-v2/Orchestrator.ts
-@@ -1950,13 +1950,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
-     readonly adapter: ProviderAdapter.ProviderAdapterV2["Service"];
+@@ -2045,13 +2045,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+     readonly adapter: ProviderAdapter.ProviderAdapter["Service"];
      readonly providerInstanceId: ProviderInstanceId;
      readonly threadId: ThreadId;
 +    readonly projectId: ProjectId;
@@ -89,7 +89,7 @@ index 40e442a322c..005226fdfd1 100644
                }),
              )
            : idAllocator.allocate.providerSession({
-@@ -3308,6 +3311,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -3451,6 +3454,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                adapter,
                providerInstanceId: queuedRun.providerInstanceId,
                threadId,
@@ -97,7 +97,7 @@ index 40e442a322c..005226fdfd1 100644
              }),
            ),
            Effect.mapError(
-@@ -7601,6 +7605,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -7908,6 +7912,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
              adapter: targetAdapter,
              providerInstanceId: input.modelSelection.instanceId,
              threadId: input.command.threadId,
@@ -105,7 +105,7 @@ index 40e442a322c..005226fdfd1 100644
            }),
          ));
        const targetProviderThreadBase: OrchestrationV2ProviderThread =
-@@ -9429,6 +9434,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -9776,6 +9781,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
              adapter,
              providerInstanceId: modelSelection.instanceId,
              threadId: command.threadId,
@@ -113,7 +113,7 @@ index 40e442a322c..005226fdfd1 100644
            }),
          ));
        const providerThreadId =
-@@ -9878,6 +9884,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
+@@ -10218,6 +10224,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
            adapter,
            providerInstanceId: modelSelection.instanceId,
            threadId: command.threadId,
@@ -122,10 +122,34 @@ index 40e442a322c..005226fdfd1 100644
        ));
      const existingProviderSession = projection.providerSessions.find(
 diff --git a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
-index 658711842f3..3b876a3b2fb 100644
+index f335d76947..100c768ad5 100644
 --- a/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
 +++ b/apps/server/src/orchestration-v2/ProviderSessionManager.test.ts
-@@ -1299,6 +1299,7 @@ it.effect(
+@@ -1208,6 +1208,7 @@ it.effect("an update waits for a busy shared runtime to close before replacing i
+       const threadId = ThreadId.make("thread-provider-update");
+       const providerSessionId = idAllocator.derive.providerSession({
+         providerInstanceId: modelSelection.instanceId,
++        projectId: ProjectId.make("project-provider-session-manager"),
+       });
+       yield* eventSink.write({
+         events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+@@ -1283,6 +1284,7 @@ it.effect(
+         const threadId = ThreadId.make("thread-update-after-background-work");
+         const providerSessionId = idAllocator.derive.providerSession({
+           providerInstanceId: modelSelection.instanceId,
++          projectId: ProjectId.make("project-provider-session-manager"),
+         });
+         yield* eventSink.write({
+           events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+@@ -1373,6 +1375,7 @@ it.effect.each([false, true])(
+         const threadId = ThreadId.make("thread-provider-session-manager-superseded");
+         const providerSessionId = idAllocator.derive.providerSession({
+           providerInstanceId: modelSelection.instanceId,
++          projectId: ProjectId.make("project-provider-session-manager"),
+         });
+         yield* eventSink.write({
+           events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
+@@ -1568,6 +1571,7 @@ it.effect(
          const sibling = ThreadId.make("thread-provider-session-manager-release-sibling");
          const providerSessionId = idAllocator.derive.providerSession({
            providerInstanceId: modelSelection.instanceId,
@@ -133,7 +157,7 @@ index 658711842f3..3b876a3b2fb 100644
          });
          yield* eventSink.write({
            events: [
-@@ -1823,6 +1824,7 @@ it.effect.each([
+@@ -2256,6 +2260,7 @@ it.effect.each([
          });
          const providerSessionId = idAllocator.derive.providerSession({
            providerInstanceId: modelSelection.instanceId,
@@ -141,8 +165,16 @@ index 658711842f3..3b876a3b2fb 100644
          });
  
          yield* eventSink.write({
+@@ -2851,6 +2856,7 @@ it.effect(
+         const parentRunId = idAllocator.derive.run({ threadId: parentThreadId, ordinal: 1 });
+         const providerSessionId = idAllocator.derive.providerSession({
+           providerInstanceId: modelSelection.instanceId,
++          projectId: ProjectId.make("project-provider-session-manager"),
+         });
+         const childThreadId = ThreadId.make("thread-provider-session-manager-archive-once-child");
+         const childRunId = idAllocator.derive.run({ threadId: childThreadId, ordinal: 1 });
 diff --git a/packages/provider-core/src/server/IdAllocator.ts b/packages/provider-core/src/server/IdAllocator.ts
-index 3672f548a77..b1fb4b968f7 100644
+index df0e1277c1..3e34dff4a9 100644
 --- a/packages/provider-core/src/server/IdAllocator.ts
 +++ b/packages/provider-core/src/server/IdAllocator.ts
 @@ -133,6 +133,7 @@ export interface IdAllocatorV2Allocate {
@@ -153,7 +185,7 @@ index 3672f548a77..b1fb4b968f7 100644
    }) => ProviderSessionId;
    readonly delegatedTaskNode: (input: { readonly commandId: CommandId }) => NodeId;
    readonly delegatedTaskThread: (input: { readonly commandId: CommandId }) => ThreadId;
-@@ -287,7 +288,13 @@ export const isDelegatedTaskThread = (threadId: ThreadId): boolean =>
+@@ -294,7 +295,13 @@ const compactDigest = (key: string) =>
  export const derive: IdAllocatorV2Derive = {
    providerSession: (input) =>
      ProviderSessionId.make(
