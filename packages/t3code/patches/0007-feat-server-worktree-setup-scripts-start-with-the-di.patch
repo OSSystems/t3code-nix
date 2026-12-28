@@ -1,4 +1,4 @@
-From dd73906ee005e6a62a754bd66e465e0a513e4ede Mon Sep 17 00:00:00 2001
+From 26e48c6f21949335d33b15cc74cf79cdc5e6ad02 Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:04:42 -0300
 Subject: [PATCH 07/13] feat(server): worktree setup scripts start with the
@@ -29,10 +29,10 @@ stage and setup continues.
  18 files changed, 159 insertions(+), 2 deletions(-)
 
 diff --git a/apps/mobile-nitro/src/features/thread/WorktreeSetupCard.tsx b/apps/mobile-nitro/src/features/thread/WorktreeSetupCard.tsx
-index d069d83e7e..3e6cd625a9 100644
+index 322fe267148..d8a26502f0b 100644
 --- a/apps/mobile-nitro/src/features/thread/WorktreeSetupCard.tsx
 +++ b/apps/mobile-nitro/src/features/thread/WorktreeSetupCard.tsx
-@@ -113,6 +113,7 @@ const stageLabels = {
+@@ -114,6 +114,7 @@ const stageLabels = {
    fetch: msg("Fetch base branch"),
    checkout: msg("Check out files"),
    submodules: msg("Init submodules"),
@@ -41,10 +41,10 @@ index d069d83e7e..3e6cd625a9 100644
    agent: msg("Start agent"),
  } as const satisfies Record<WorktreeSetupStage["id"], string>;
 diff --git a/apps/mobile/src/features/threads/worktree-setup-card.tsx b/apps/mobile/src/features/threads/worktree-setup-card.tsx
-index 9952c3bb33..a9836b4720 100644
+index 61ef0becd7b..8be38afd0e2 100644
 --- a/apps/mobile/src/features/threads/worktree-setup-card.tsx
 +++ b/apps/mobile/src/features/threads/worktree-setup-card.tsx
-@@ -61,6 +61,7 @@ const stageLabels = {
+@@ -63,6 +63,7 @@ const stageLabels = {
    fetch: msg("Fetch base branch"),
    checkout: msg("Check out files"),
    submodules: msg("Init submodules"),
@@ -53,10 +53,10 @@ index 9952c3bb33..a9836b4720 100644
    agent: msg("Start agent"),
  } as const satisfies Record<WorktreeSetupStage["id"], string>;
 diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
-index 0c8cea4c52..b28dc0f24f 100644
+index 3f8a54e3f78..910fa0df22c 100644
 --- a/apps/mobile/src/i18n/translations/de.json
 +++ b/apps/mobile/src/i18n/translations/de.json
-@@ -3975,6 +3975,7 @@
+@@ -2676,6 +2676,7 @@
    "246f4ced8ab2303e": "Basis-Branch fetchen",
    "3086508951da85a5": "Dateien auschecken",
    "fcf990eb937638a9": "Submodule initialisieren",
@@ -65,10 +65,10 @@ index 0c8cea4c52..b28dc0f24f 100644
    "aeeabf2cdf4cabc9": "Agent starten",
    "60ba55c0bc79472b": "ausstehend",
 diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
-index 3658f6f6d6..51ca8aca7e 100644
+index 90b651e8d29..875dc59d551 100644
 --- a/apps/mobile/src/i18n/translations/en.json
 +++ b/apps/mobile/src/i18n/translations/en.json
-@@ -3935,6 +3935,7 @@
+@@ -2648,6 +2648,7 @@
    "246f4ced8ab2303e": "Fetch base branch",
    "3086508951da85a5": "Check out files",
    "fcf990eb937638a9": "Init submodules",
@@ -77,10 +77,10 @@ index 3658f6f6d6..51ca8aca7e 100644
    "aeeabf2cdf4cabc9": "Start agent",
    "60ba55c0bc79472b": "pending",
 diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
-index 1afcebd583..b41f5b00a9 100644
+index af45b211295..89b5519790f 100644
 --- a/apps/mobile/src/i18n/translations/es.json
 +++ b/apps/mobile/src/i18n/translations/es.json
-@@ -4003,6 +4003,7 @@
+@@ -2648,6 +2648,7 @@
    "246f4ced8ab2303e": "Obtener la rama base",
    "3086508951da85a5": "Hacer checkout de archivos",
    "fcf990eb937638a9": "Inicializar submódulos",
@@ -89,10 +89,10 @@ index 1afcebd583..b41f5b00a9 100644
    "aeeabf2cdf4cabc9": "Iniciar agente",
    "60ba55c0bc79472b": "pendiente",
 diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
-index b2d82c36ae..2758cc22c9 100644
+index 7b16e8eb33f..2705297b398 100644
 --- a/apps/mobile/src/i18n/translations/fr.json
 +++ b/apps/mobile/src/i18n/translations/fr.json
-@@ -4016,6 +4016,7 @@
+@@ -2648,6 +2648,7 @@
    "246f4ced8ab2303e": "Récupérer la branche de base",
    "3086508951da85a5": "Extraire les fichiers",
    "fcf990eb937638a9": "Initialiser les sous-modules",
@@ -101,10 +101,10 @@ index b2d82c36ae..2758cc22c9 100644
    "aeeabf2cdf4cabc9": "Démarrer l’agent",
    "60ba55c0bc79472b": "en attente",
 diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
-index 94e221c0bf..a29954704d 100644
+index 2a4d1adec28..3f5b9cf8f68 100644
 --- a/apps/mobile/src/i18n/translations/ja.json
 +++ b/apps/mobile/src/i18n/translations/ja.json
-@@ -3867,6 +3867,7 @@
+@@ -2662,6 +2662,7 @@
    "246f4ced8ab2303e": "ベースブランチをフェッチ",
    "3086508951da85a5": "ファイルをチェックアウト",
    "fcf990eb937638a9": "サブモジュールを初期化",
@@ -113,10 +113,10 @@ index 94e221c0bf..a29954704d 100644
    "aeeabf2cdf4cabc9": "エージェントを開始",
    "60ba55c0bc79472b": "保留中",
 diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
-index 83b7efd392..2a60a41ad3 100644
+index fd4ea8bc6e0..460a1594169 100644
 --- a/apps/mobile/src/i18n/translations/ko.json
 +++ b/apps/mobile/src/i18n/translations/ko.json
-@@ -3881,6 +3881,7 @@
+@@ -2644,6 +2644,7 @@
    "246f4ced8ab2303e": "기준 브랜치 가져오기",
    "3086508951da85a5": "파일 체크아웃",
    "fcf990eb937638a9": "하위 모듈 초기화",
@@ -125,10 +125,10 @@ index 83b7efd392..2a60a41ad3 100644
    "aeeabf2cdf4cabc9": "에이전트 시작",
    "60ba55c0bc79472b": "대기 중",
 diff --git a/apps/mobile/src/i18n/translations/pl.json b/apps/mobile/src/i18n/translations/pl.json
-index 68bf67c077..e12f970db9 100644
+index 2415fe5e8d2..590dfa7f2bf 100644
 --- a/apps/mobile/src/i18n/translations/pl.json
 +++ b/apps/mobile/src/i18n/translations/pl.json
-@@ -4122,6 +4122,7 @@
+@@ -2651,6 +2651,7 @@
    "246f4ced8ab2303e": "Pobierz gałąź bazową",
    "3086508951da85a5": "Checkout plików",
    "fcf990eb937638a9": "Zainicjalizuj submoduły",
@@ -137,10 +137,10 @@ index 68bf67c077..e12f970db9 100644
    "aeeabf2cdf4cabc9": "Uruchom agenta",
    "60ba55c0bc79472b": "oczekuje",
 diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
-index effd5a32e2..0e2df27d3f 100644
+index 5825c52ab03..6e0ef84f363 100644
 --- a/apps/mobile/src/i18n/translations/pt-BR.json
 +++ b/apps/mobile/src/i18n/translations/pt-BR.json
-@@ -3997,6 +3997,7 @@
+@@ -2648,6 +2648,7 @@
    "246f4ced8ab2303e": "Buscar o branch base",
    "3086508951da85a5": "Fazer checkout dos arquivos",
    "fcf990eb937638a9": "Inicializar submódulos",
@@ -149,10 +149,10 @@ index effd5a32e2..0e2df27d3f 100644
    "aeeabf2cdf4cabc9": "Iniciar agente",
    "60ba55c0bc79472b": "pendente",
 diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
-index 46e0d24c5d..10fb80ac66 100644
+index b334f6baec4..a060de7d051 100644
 --- a/apps/mobile/src/i18n/translations/ru.json
 +++ b/apps/mobile/src/i18n/translations/ru.json
-@@ -4101,6 +4101,7 @@
+@@ -2667,6 +2667,7 @@
    "246f4ced8ab2303e": "Получение базовой ветки",
    "3086508951da85a5": "Извлечение файлов",
    "fcf990eb937638a9": "Инициализация подмодулей",
@@ -161,10 +161,10 @@ index 46e0d24c5d..10fb80ac66 100644
    "aeeabf2cdf4cabc9": "Запуск агента",
    "60ba55c0bc79472b": "ожидает",
 diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
-index fa3927f474..d5a7404b7b 100644
+index 155787704ae..a986537a8e1 100644
 --- a/apps/mobile/src/i18n/translations/sv.json
 +++ b/apps/mobile/src/i18n/translations/sv.json
-@@ -3972,6 +3972,7 @@
+@@ -2648,6 +2648,7 @@
    "246f4ced8ab2303e": "Hämta basgren",
    "3086508951da85a5": "Checka ut filer",
    "fcf990eb937638a9": "Initiera submoduler",
@@ -173,10 +173,10 @@ index fa3927f474..d5a7404b7b 100644
    "aeeabf2cdf4cabc9": "Starta agent",
    "60ba55c0bc79472b": "väntar",
 diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
-index 52f20dad9a..8381c69c3b 100644
+index f240a397a4f..564deca27fb 100644
 --- a/apps/mobile/src/i18n/translations/zh.json
 +++ b/apps/mobile/src/i18n/translations/zh.json
-@@ -3772,6 +3772,7 @@
+@@ -2636,6 +2636,7 @@
    "246f4ced8ab2303e": "获取基准分支",
    "3086508951da85a5": "检出文件",
    "fcf990eb937638a9": "初始化子模块",
@@ -185,10 +185,10 @@ index 52f20dad9a..8381c69c3b 100644
    "aeeabf2cdf4cabc9": "启动智能体",
    "60ba55c0bc79472b": "等待中",
 diff --git a/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts b/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
-index cde4cf2810..7232a38d3a 100644
+index ec10ce34828..24a14e8caa3 100644
 --- a/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
 +++ b/apps/server/src/orchestration-v2/ThreadLaunchService.test.ts
-@@ -23,9 +23,12 @@ import * as Stream from "effect/Stream";
+@@ -17,9 +17,12 @@ import * as Stream from "effect/Stream";
  import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
  import * as ServerConfig from "../config.ts";
  import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
@@ -201,7 +201,7 @@ index cde4cf2810..7232a38d3a 100644
  import type * as ServerSettings from "../serverSettings.ts";
  import * as TextGeneration from "../textGeneration/TextGeneration.ts";
  import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-@@ -63,6 +66,9 @@ interface LaunchFixtureOptions {
+@@ -57,6 +60,9 @@ interface LaunchFixtureOptions {
    readonly taskFolders?: Layer.Layer<TaskFolders.TaskFolders>;
    readonly generateBranchName?: TextGeneration.TextGeneration["Service"]["generateBranchName"];
    readonly serverSettings?: Parameters<typeof ServerSettings.layerTest>[0];
@@ -211,7 +211,7 @@ index cde4cf2810..7232a38d3a 100644
  }
  
  const makeLaunchFixture = (options: LaunchFixtureOptions) => {
-@@ -141,6 +147,7 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
+@@ -135,6 +141,7 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
          }),
        ),
      ),
@@ -219,7 +219,7 @@ index cde4cf2810..7232a38d3a 100644
    ).pipe(Layer.provideMerge(base));
    const layerLaunch = Layer.fresh(ThreadLaunch.layer).pipe(Layer.provideMerge(overrides));
    return {
-@@ -632,6 +639,73 @@ it.live("a plain worktree checkout skips project setup scripts for links below f
+@@ -626,6 +633,73 @@ it.live("a plain worktree checkout skips project setup scripts for links below f
    }),
  );
  
@@ -294,10 +294,10 @@ index cde4cf2810..7232a38d3a 100644
    "cancels tracked worktree setup before provider work is released and cleans up the worktree",
    () =>
 diff --git a/apps/server/src/orchestration-v2/ThreadLaunchService.ts b/apps/server/src/orchestration-v2/ThreadLaunchService.ts
-index 728861f6b2..0775ae350a 100644
+index cf6b6d9d86b..0f361ad87ab 100644
 --- a/apps/server/src/orchestration-v2/ThreadLaunchService.ts
 +++ b/apps/server/src/orchestration-v2/ThreadLaunchService.ts
-@@ -60,9 +60,11 @@ import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
+@@ -65,9 +65,11 @@ import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
  import * as GitWorkflow from "../git/GitWorkflowService.ts";
  import type * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
  import { parseGitCloneProgressLine } from "../project/gitCloneProgress.ts";
@@ -309,7 +309,7 @@ index 728861f6b2..0775ae350a 100644
  import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
  import * as ServerSettings from "../serverSettings.ts";
  import * as TextGeneration from "../textGeneration/TextGeneration.ts";
-@@ -370,10 +372,50 @@ const make = Effect.gen(function* () {
+@@ -381,10 +383,50 @@ const make = Effect.gen(function* () {
      strategy.type === "root" && strategy.branch === undefined
        ? git.currentBranch(workspaceRoot).pipe(Effect.orElseSucceed(() => null))
        : Effect.succeed(strategy.branch ?? null);
@@ -360,7 +360,7 @@ index 728861f6b2..0775ae350a 100644
    const mapError =
      (input: PreparationInput, operation: ThreadLaunchError["operation"], threadId?: ThreadId) =>
      (cause: unknown) =>
-@@ -713,12 +755,20 @@ const make = Effect.gen(function* () {
+@@ -725,12 +767,20 @@ const make = Effect.gen(function* () {
      // Stop background renames before forgetting worktrees; completed renames record them again.
      let branchRename: Fiber.Fiber<unknown> | null = null;
      let stopBranchName: Effect.Effect<void> = Effect.void;
@@ -382,7 +382,7 @@ index 728861f6b2..0775ae350a 100644
          ...(input.projectCheckStartedAt && { projectCheckStartedAt: input.projectCheckStartedAt }),
          fiber: yield* Effect.fiber,
        });
-@@ -727,7 +777,7 @@ const make = Effect.gen(function* () {
+@@ -739,7 +789,7 @@ const make = Effect.gen(function* () {
          threadId,
          branch: input.workspaceStrategy.branch ?? null,
          baseRef: reused.baseRef,
@@ -391,7 +391,7 @@ index 728861f6b2..0775ae350a 100644
          fiber: yield* Effect.fiber,
        });
      }
-@@ -1194,6 +1244,10 @@ const make = Effect.gen(function* () {
+@@ -1240,6 +1290,10 @@ const make = Effect.gen(function* () {
            })
            .pipe(Effect.mapError(mapError(input, "update-thread", threadId)));
        }
@@ -402,7 +402,7 @@ index 728861f6b2..0775ae350a 100644
        yield* setupTracker.stageStatus(threadId, "setup-script", "running");
        const setup =
          worktreePath === null || (yield* projectCommandsNow) !== "permitted"
-@@ -1207,6 +1261,7 @@ const make = Effect.gen(function* () {
+@@ -1253,6 +1307,7 @@ const make = Effect.gen(function* () {
                  canWriteCommand: projectCommandsNow.pipe(
                    Effect.map((policy) => policy === "permitted"),
                  ),
@@ -411,10 +411,10 @@ index 728861f6b2..0775ae350a 100644
                    ? {
                        observeCompletion: {
 diff --git a/apps/server/src/project/ProjectSetupScriptRunner.ts b/apps/server/src/project/ProjectSetupScriptRunner.ts
-index c14c58db34..4804e736d6 100644
+index f7c722db031..da7e668f0ce 100644
 --- a/apps/server/src/project/ProjectSetupScriptRunner.ts
 +++ b/apps/server/src/project/ProjectSetupScriptRunner.ts
-@@ -82,6 +82,8 @@ export interface ProjectSetupScriptRunnerInput {
+@@ -84,6 +84,8 @@ export interface ProjectSetupScriptRunnerInput {
    readonly observeCompletion?: {
      readonly onOutputLine?: (line: string) => Effect.Effect<void>;
    };
@@ -423,7 +423,7 @@ index c14c58db34..4804e736d6 100644
  }
  
  export class ProjectSetupScriptOperationError extends Schema.TaggedError<ProjectSetupScriptOperationError>()(
-@@ -555,7 +557,14 @@ export const make = Effect.gen(function* () {
+@@ -561,7 +563,14 @@ export const make = Effect.gen(function* () {
        );
      }
      const cwd = input.worktreePath;
@@ -438,7 +438,7 @@ index c14c58db34..4804e736d6 100644
        ...projectScriptRuntimeEnv({
          project: { cwd: project.workspaceRoot },
          worktreePath: input.worktreePath,
-@@ -595,6 +604,7 @@ export const make = Effect.gen(function* () {
+@@ -601,6 +610,7 @@ export const make = Effect.gen(function* () {
              cwd,
              worktreePath: input.worktreePath,
              env: { ...env, NO_COLOR: "1", FORCE_COLOR: "0" },
@@ -447,10 +447,10 @@ index c14c58db34..4804e736d6 100644
            { closeOnInterrupt: true },
          )
 diff --git a/packages/client-runtime/src/contractLabels.ts b/packages/client-runtime/src/contractLabels.ts
-index acff8af792..4f248e792c 100644
+index c63142a6ec0..78a831b3c79 100644
 --- a/packages/client-runtime/src/contractLabels.ts
 +++ b/packages/client-runtime/src/contractLabels.ts
-@@ -27,6 +27,7 @@ const WORKTREE_SETUP_STAGE_LABELS: Readonly<Record<string, string>> = {
+@@ -29,6 +29,7 @@ const WORKTREE_SETUP_STAGE_LABELS: Readonly<Record<string, string>> = {
    "Fetch base branch": msg("Fetch base branch"),
    "Check out files": msg("Check out files"),
    "Init submodules": msg("Init submodules"),
@@ -459,7 +459,7 @@ index acff8af792..4f248e792c 100644
    "Start agent": msg("Start agent"),
  };
 diff --git a/packages/contracts/src/worktreeSetup.ts b/packages/contracts/src/worktreeSetup.ts
-index 142d574f88..af0be35b64 100644
+index 142d574f882..af0be35b641 100644
 --- a/packages/contracts/src/worktreeSetup.ts
 +++ b/packages/contracts/src/worktreeSetup.ts
 @@ -18,6 +18,7 @@ export const WorktreeSetupStageId = Schema.Literals([

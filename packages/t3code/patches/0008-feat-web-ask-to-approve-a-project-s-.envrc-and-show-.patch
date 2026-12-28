@@ -1,4 +1,4 @@
-From 0348731eab05f81ab01ab657c639b8179279eb80 Mon Sep 17 00:00:00 2001
+From 7f89f70d85bef24230a71f94f26e04e2f424304d Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:06:11 -0300
 Subject: [PATCH 08/13] feat(web): ask to approve a project's .envrc and show
@@ -13,7 +13,7 @@ Settings > Worktrees holds the project's direnv and trust-changes settings.
  .../components/chat/ThreadDirenvControl.tsx   |  68 +++++++++
  .../chat/threadDetailsItems.test.ts           |   1 +
  .../src/components/chat/threadDetailsItems.ts |   1 +
- .../chat/useProjectEnvironmentBanner.tsx      | 131 ++++++++++++++++++
+ .../chat/useProjectEnvironmentBanner.tsx      | 132 ++++++++++++++++++
  .../settings/ProjectEnvironmentSettings.tsx   |  71 ++++++++++
  .../components/settings/WorktreesSettings.tsx |   2 +
  .../src/components/settings/settingsSearch.ts |  23 +--
@@ -28,16 +28,16 @@ Settings > Worktrees holds the project's direnv and trust-changes settings.
  apps/web/src/i18n/translations/ru.json        |  20 ++-
  apps/web/src/i18n/translations/sv.json        |  20 ++-
  apps/web/src/i18n/translations/zh.json        |  20 ++-
- 20 files changed, 514 insertions(+), 20 deletions(-)
+ 20 files changed, 515 insertions(+), 20 deletions(-)
  create mode 100644 apps/web/src/components/chat/ThreadDirenvControl.tsx
  create mode 100644 apps/web/src/components/chat/useProjectEnvironmentBanner.tsx
  create mode 100644 apps/web/src/components/settings/ProjectEnvironmentSettings.tsx
 
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index b44df176c3..46d935a7ab 100644
+index c2dc3f3c383..782b2cf20de 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
-@@ -420,6 +420,7 @@ import { useProactivePanels } from "../hooks/useProactivePanels";
+@@ -437,6 +437,7 @@ import { useProactivePanels } from "../hooks/useProactivePanels";
  import { useIncrementalTimelineEntries } from "../hooks/useIncrementalTimelineEntries";
  import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
  import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
@@ -45,7 +45,7 @@ index b44df176c3..46d935a7ab 100644
  import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
  import { ComposerSurface } from "./chat/ComposerSurface";
  import { hasAvailableCompactionProvider } from "./chat/compaction.logic";
-@@ -1472,6 +1473,10 @@ export default function ChatView(props: ChatViewProps) {
+@@ -1430,6 +1431,10 @@ export default function ChatView(props: ChatViewProps) {
    const activeProjectScripts = activeProject ? resolveProjectScripts(settings, activeProject) : [];
    const { projectCloneBannerItem, projectCloneSendBlockReason } =
      useProjectCloneBanner(activeProjectRef);
@@ -56,7 +56,7 @@ index b44df176c3..46d935a7ab 100644
    const activeProjectDefaultModelSelection =
      !isServerThread && draftFallback
        ? draftFallback.selection
-@@ -3242,6 +3247,8 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3281,6 +3286,8 @@ export default function ChatView(props: ChatViewProps) {
            ),
          ]
        : [];
@@ -65,7 +65,7 @@ index b44df176c3..46d935a7ab 100644
      if (!localCheckoutBranchMismatch || !showBranchMismatchBanner || !activeBranchMismatchKey) {
        return [
          ...feedbackBannerItems,
-@@ -3252,6 +3259,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3291,6 +3298,7 @@ export default function ChatView(props: ChatViewProps) {
          ...projectCloneItems,
          ...freshSessionItems,
          ...heldSendItems,
@@ -73,7 +73,7 @@ index b44df176c3..46d935a7ab 100644
          ...systemComposerBannerItems,
          ...handoffItems,
        ];
-@@ -3265,6 +3273,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3304,6 +3312,7 @@ export default function ChatView(props: ChatViewProps) {
        ...projectCloneItems,
        ...freshSessionItems,
        ...heldSendItems,
@@ -82,10 +82,10 @@ index b44df176c3..46d935a7ab 100644
        ...handoffItems,
        branchMismatchBannerItem(
 diff --git a/apps/web/src/components/chat/ThreadDetailsPanel.tsx b/apps/web/src/components/chat/ThreadDetailsPanel.tsx
-index d26e4a1bc0..b49853c2cb 100644
+index 9905562aa74..ec24bb14394 100644
 --- a/apps/web/src/components/chat/ThreadDetailsPanel.tsx
 +++ b/apps/web/src/components/chat/ThreadDetailsPanel.tsx
-@@ -21,6 +21,7 @@ import { useState, type ComponentProps, type ReactNode } from "react";
+@@ -17,6 +17,7 @@ import { useState, type ComponentProps, type ReactNode } from "react";
  import { ThreadDetailsCard } from "./ThreadDetailsCard";
  import { OpenInPicker } from "./OpenInPicker";
  import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
@@ -93,7 +93,7 @@ index d26e4a1bc0..b49853c2cb 100644
  import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
  import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
  import { ThreadRepositorySections } from "./ThreadRepositorySections";
-@@ -121,6 +122,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
+@@ -117,6 +118,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
      props.environmentId,
      props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
    );
@@ -105,15 +105,15 @@ index d26e4a1bc0..b49853c2cb 100644
    const activeThreadRef = { environmentId: props.environmentId, threadId: props.threadId };
    const project = useProject(scopeProjectRef(props.environmentId, props.projectId));
    const scratchWorkspaceRoot = useAtomValue(scratchWorkspaceRootAtomFamily(props.environmentId));
-@@ -207,6 +213,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
-           workspace: density === "full" && visible.workspace,
-           openIn: density !== "essential" && visible.openIn && props.showOpenInPicker,
+@@ -208,6 +214,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
+           workspace: visible.workspace,
+           openIn: visible.openIn && props.showOpenInPicker,
            scripts: visible.scripts && props.activeProjectScripts !== undefined,
 +          direnv: density !== "essential" && direnvStatus.indicator !== null,
            branch: offersGit && folderIsRepo && visible.branch,
            // Without a branch selector, linked pull requests and issues still need somewhere to show.
            pullRequests: !(offersGit && folderIsRepo) && visible.branch,
-@@ -257,6 +264,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
+@@ -258,6 +265,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                displayMode="panel"
              />
            ) : null,
@@ -123,11 +123,11 @@ index d26e4a1bc0..b49853c2cb 100644
                <ProjectScriptsControl
 diff --git a/apps/web/src/components/chat/ThreadDirenvControl.tsx b/apps/web/src/components/chat/ThreadDirenvControl.tsx
 new file mode 100644
-index 0000000000..11ca120bbf
+index 00000000000..708db165234
 --- /dev/null
 +++ b/apps/web/src/components/chat/ThreadDirenvControl.tsx
 @@ -0,0 +1,68 @@
-+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
++import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 +import { projectEnvironmentIndicator } from "@t3tools/client-runtime/state/projectEnvironment";
 +import { useNavigate } from "@tanstack/react-router";
 +import { useGT } from "gt-react";
@@ -196,7 +196,7 @@ index 0000000000..11ca120bbf
 +  );
 +}
 diff --git a/apps/web/src/components/chat/threadDetailsItems.test.ts b/apps/web/src/components/chat/threadDetailsItems.test.ts
-index e22a2f0fff..a0a8fa5bbc 100644
+index e22a2f0fff3..a0a8fa5bbc9 100644
 --- a/apps/web/src/components/chat/threadDetailsItems.test.ts
 +++ b/apps/web/src/components/chat/threadDetailsItems.test.ts
 @@ -67,6 +67,7 @@ describe("thread details items", () => {
@@ -208,7 +208,7 @@ index e22a2f0fff..a0a8fa5bbc 100644
        "branch",
        "git",
 diff --git a/apps/web/src/components/chat/threadDetailsItems.ts b/apps/web/src/components/chat/threadDetailsItems.ts
-index 89aab9d5ce..93aa9b281b 100644
+index 60c2b6d19a3..ae565855367 100644
 --- a/apps/web/src/components/chat/threadDetailsItems.ts
 +++ b/apps/web/src/components/chat/threadDetailsItems.ts
 @@ -94,6 +94,7 @@ export const THREAD_DETAILS_BLOCKS = [
@@ -221,12 +221,13 @@ index 89aab9d5ce..93aa9b281b 100644
    { id: "git", group: "versionControl", label: msg("Git actions") },
 diff --git a/apps/web/src/components/chat/useProjectEnvironmentBanner.tsx b/apps/web/src/components/chat/useProjectEnvironmentBanner.tsx
 new file mode 100644
-index 0000000000..fef106c3ec
+index 00000000000..675df3bd78a
 --- /dev/null
 +++ b/apps/web/src/components/chat/useProjectEnvironmentBanner.tsx
-@@ -0,0 +1,131 @@
+@@ -0,0 +1,132 @@
 +import { useAtomValue } from "@effect/atom-react";
-+import type { ScopedProjectRef, ThreadId } from "@t3tools/contracts";
++import type { ThreadId } from "@t3tools/contracts/baseSchemas";
++import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 +import {
 +  projectEnvironmentReview,
 +  type ProjectEnvironmentTarget,
@@ -358,7 +359,7 @@ index 0000000000..fef106c3ec
 +}
 diff --git a/apps/web/src/components/settings/ProjectEnvironmentSettings.tsx b/apps/web/src/components/settings/ProjectEnvironmentSettings.tsx
 new file mode 100644
-index 0000000000..05700c3e8d
+index 00000000000..05700c3e8d1
 --- /dev/null
 +++ b/apps/web/src/components/settings/ProjectEnvironmentSettings.tsx
 @@ -0,0 +1,71 @@
@@ -434,7 +435,7 @@ index 0000000000..05700c3e8d
 +  );
 +}
 diff --git a/apps/web/src/components/settings/WorktreesSettings.tsx b/apps/web/src/components/settings/WorktreesSettings.tsx
-index 5b984a60bf..080768d6f3 100644
+index 5b984a60bfb..080768d6f3b 100644
 --- a/apps/web/src/components/settings/WorktreesSettings.tsx
 +++ b/apps/web/src/components/settings/WorktreesSettings.tsx
 @@ -4,6 +4,7 @@ import { useGT } from "gt-react";
@@ -454,10 +455,10 @@ index 5b984a60bf..080768d6f3 100644
          <BranchNamingSettings />
        </SettingsSection>
 diff --git a/apps/web/src/components/settings/settingsSearch.ts b/apps/web/src/components/settings/settingsSearch.ts
-index 5312d9bf79..7c2aecd246 100644
+index 2c9e8a2ab04..c9d5283256d 100644
 --- a/apps/web/src/components/settings/settingsSearch.ts
 +++ b/apps/web/src/components/settings/settingsSearch.ts
-@@ -1012,15 +1012,6 @@ const SETTINGS_SEARCH_ITEMS = [
+@@ -1068,15 +1068,6 @@ const SETTINGS_SEARCH_ITEMS = [
      scope: "environment-defaults",
      searchTerms: [msg("caffeinate sleep prevent stay awake power laptop lid inhibit")],
    },
@@ -473,9 +474,9 @@ index 5312d9bf79..7c2aecd246 100644
    {
      id: "background-activity",
      title: msg("Background activity"),
-@@ -1581,6 +1572,20 @@ const SETTINGS_SEARCH_ITEMS = [
-     to: "/settings/projects",
-     searchTerms: [msg("tracked folders multi repo workspace code-workspace rescan add folder")],
+@@ -1662,6 +1653,20 @@ const SETTINGS_SEARCH_ITEMS = [
+     to: "/settings/access",
+     searchTerms: [msg("devices browsers sessions access revoke last connected everywhere")],
    },
 +  {
 +    id: "project-direnv",
@@ -495,10 +496,10 @@ index 5312d9bf79..7c2aecd246 100644
      id: "environment-icon",
      title: msg("Environment icon"),
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 723b75be3c..1f8cf255dd 100644
+index dbf308cce0b..7bf34b1bfa3 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -10893,6 +10893,8 @@
+@@ -5335,6 +5335,8 @@
    "cc79e9adf707d227": ["Von ", ["sources"]],
    "bdcef6cf8a531442": [["label"], ": ", ["left"], " % übrig über ", ["accounts"], " Konten"],
    "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
@@ -507,7 +508,7 @@ index 723b75be3c..1f8cf255dd 100644
    "3484ce88f43275a5": "Die Zwischenablage-API ist beim Kopieren der Admin-Anfrage nicht verfügbar.",
    "2009fe299751c846": "Die Admin-Anfrage konnte nicht in die Zwischenablage kopiert werden.",
    "3dcd23340601462b": "Anfrage kopiert",
-@@ -11523,6 +11525,7 @@
+@@ -5792,6 +5794,7 @@
    "bc3eb65b3b8e1dd9": "Abstammung",
    "ae019410a77801db": "Aufgaben des Agenten",
    "8adb8d5bf0dd8021": "Rechnerauslastung",
@@ -515,7 +516,7 @@ index 723b75be3c..1f8cf255dd 100644
    "65ffeb57c792abf4": "Herkunft und Nebenchats",
    "be81ceabbb653b72": ["Bearbeitet ", ["label"]],
    "0f8f5455c3cd666f": [["label"], " erstellt"],
-@@ -11806,6 +11809,15 @@
+@@ -5964,6 +5967,15 @@
    "1000b45bd0874a08": "Versuche es erneut, um das Repository zu übernehmen.",
    "64a465553433ba09": "Projekt entfernen",
    "403ea72058c9e917": "Wiederholen",
@@ -531,7 +532,7 @@ index 723b75be3c..1f8cf255dd 100644
    "0b4734029bbd1829": "Das Skript wurde gelöscht, aber sein Tastenkürzel konnte nicht entfernt werden, weil sich die Berechtigung geändert hat.",
    "547d15c444d601ac": "Das Skript wurde gespeichert, aber diese Verbindung kann keine Tastenkürzel mehr ändern.",
    "a58c31c2faf929f3": "Skript nicht gefunden.",
-@@ -18062,6 +18074,11 @@
+@@ -9575,6 +9587,11 @@
    "c6cf90f7bf8cd51f": "Worktree-Submodule",
    "2c2b437431e4cd1d": "Keine Anbieter verfügbar",
    "561c7b30cbf698ec": "Zuletzt ausgewählt",
@@ -543,7 +544,7 @@ index 723b75be3c..1f8cf255dd 100644
    "114072624c01ed47": "Projektdateien werden durchsucht…",
    "7fed42bf1b2dc8d9": "Projektdateien werden indiziert…",
    "de9855441857d0f2": "Keine passenden Bilddateien.",
-@@ -21389,7 +21406,6 @@
+@@ -11948,7 +11965,6 @@
    "e53f6cbec5550e10": "fortsetzen laufende aktive unterbrochene arbeit neustart rechner absturz desktop update automatisch",
    "613eaeb9848690c9": "caffeinate ruhezustand verhindern wach bleiben energie laptop deckel inhibit",
    "24206b260a0da7a9": "Load direnv environment",
@@ -551,7 +552,7 @@ index 723b75be3c..1f8cf255dd 100644
    "97da9f198299a802": "ausgewogen leistung akku sparen erweitert git fetch anbieter zustand aktualisieren host energie überwachen inaktiv richtlinie",
    "2daed4667c7dad3b": "standard arbeitsbereich modus entwurf lokal worktree",
    "bc2c491bd598d957": "Submodule",
-@@ -21469,6 +21485,8 @@
+@@ -12029,6 +12045,8 @@
    "2188f8c4a49df39f": "pull request pr geführtes review leitfaden vorlieben geschmack prompt eigener",
    "461a015c5a76d153": "befehle skripte setup ausführen dev-server checkout worktree t3.json import",
    "fa837fdbe5649031": "verfolgte ordner multi repo arbeitsbereich code-workspace neu scannen ordner hinzufügen",
@@ -561,10 +562,10 @@ index 723b75be3c..1f8cf255dd 100644
    "1101a5eddb2993e3": "rechner symbol seitenleiste mac mini studio laptop desktop server cloud vm",
    "5c848638dd4603b3": "ausschalten einschalten deaktivieren aktivieren lokaler server agenten nur remote neustart",
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index c4855e6e81..0227f5a6d9 100644
+index e2188566d05..4618be9a64a 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -10597,6 +10597,8 @@
+@@ -4661,6 +4661,8 @@
    "cc79e9adf707d227": ["From ", ["sources"]],
    "bdcef6cf8a531442": [["label"], ": ", ["left"], "% left across ", ["accounts"], " accounts"],
    "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
@@ -573,7 +574,7 @@ index c4855e6e81..0227f5a6d9 100644
    "3484ce88f43275a5": "Clipboard API is unavailable while copying admin request.",
    "2009fe299751c846": "Failed to copy admin request to the clipboard.",
    "3dcd23340601462b": "Request copied",
-@@ -11223,6 +11225,7 @@
+@@ -5112,6 +5114,7 @@
    "bc3eb65b3b8e1dd9": "Lineage",
    "ae019410a77801db": "Agent tasks",
    "8adb8d5bf0dd8021": "Machine load",
@@ -581,7 +582,7 @@ index c4855e6e81..0227f5a6d9 100644
    "65ffeb57c792abf4": "Lineage and side chats",
    "be81ceabbb653b72": ["Editing ", ["label"]],
    "0f8f5455c3cd666f": ["Created ", ["label"]],
-@@ -11491,6 +11494,15 @@
+@@ -5269,6 +5272,15 @@
    "1000b45bd0874a08": "Retry to bring in the repository.",
    "64a465553433ba09": "Remove project",
    "403ea72058c9e917": "Retry",
@@ -597,7 +598,7 @@ index c4855e6e81..0227f5a6d9 100644
    "0b4734029bbd1829": "The script was deleted, but its keyboard shortcut could not be removed because permission changed.",
    "547d15c444d601ac": "The script was saved, but this connection can no longer change keyboard shortcuts.",
    "a58c31c2faf929f3": "Script not found.",
-@@ -17759,6 +17771,11 @@
+@@ -8803,6 +8815,11 @@
    "c6cf90f7bf8cd51f": "Worktree submodules",
    "2c2b437431e4cd1d": "No providers available",
    "561c7b30cbf698ec": "Last selected",
@@ -609,7 +610,7 @@ index c4855e6e81..0227f5a6d9 100644
    "114072624c01ed47": "Searching project files…",
    "7fed42bf1b2dc8d9": "Indexing project files…",
    "de9855441857d0f2": "No matching image files.",
-@@ -21047,7 +21064,6 @@
+@@ -11164,7 +11181,6 @@
    "e53f6cbec5550e10": "resume running active interrupted work restart reboot machine crash desktop update automatically",
    "613eaeb9848690c9": "caffeinate sleep prevent stay awake power laptop lid inhibit",
    "24206b260a0da7a9": "Load direnv environment",
@@ -617,7 +618,7 @@ index c4855e6e81..0227f5a6d9 100644
    "97da9f198299a802": "balanced performance battery saver advanced git fetch provider health refresh host power monitor idle policy",
    "2daed4667c7dad3b": "default workspace mode draft local worktree",
    "bc2c491bd598d957": "Submodules",
-@@ -21127,6 +21143,8 @@
+@@ -11245,6 +11261,8 @@
    "2188f8c4a49df39f": "pull request pr guided review guide preferences taste prompt custom",
    "461a015c5a76d153": "commands scripts setup run dev server checkout worktree t3.json import",
    "fa837fdbe5649031": "tracked folders multi repo workspace code-workspace rescan add folder",
@@ -627,10 +628,10 @@ index c4855e6e81..0227f5a6d9 100644
    "1101a5eddb2993e3": "machine glyph sidebar mac mini studio laptop desktop server cloud vm",
    "5c848638dd4603b3": "turn off on disable enable local server agents remote only restart",
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index e4a23bfa7a..a3bdeb6b41 100644
+index 9f48a1d038c..62d606a0b10 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -10754,6 +10754,8 @@
+@@ -5155,6 +5155,8 @@
    "cc79e9adf707d227": ["De ", ["sources"]],
    "bdcef6cf8a531442": [["label"], ": queda un ", ["left"], " % entre ", ["accounts"], " cuentas"],
    "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
@@ -639,7 +640,7 @@ index e4a23bfa7a..a3bdeb6b41 100644
    "3484ce88f43275a5": "La API del portapapeles no está disponible al copiar la solicitud de administrador.",
    "2009fe299751c846": "No se pudo copiar la solicitud de administrador al portapapeles.",
    "3dcd23340601462b": "Solicitud copiada",
-@@ -11384,6 +11386,7 @@
+@@ -5614,6 +5616,7 @@
    "bc3eb65b3b8e1dd9": "Linaje",
    "ae019410a77801db": "Tareas del agente",
    "8adb8d5bf0dd8021": "Carga del equipo",
@@ -647,7 +648,7 @@ index e4a23bfa7a..a3bdeb6b41 100644
    "65ffeb57c792abf4": "Linaje y chats laterales",
    "be81ceabbb653b72": ["Editando ", ["label"]],
    "0f8f5455c3cd666f": ["Se creó ", ["label"]],
-@@ -11665,6 +11668,15 @@
+@@ -5777,6 +5780,15 @@
    "1000b45bd0874a08": "Vuelve a intentarlo para traer el repositorio.",
    "64a465553433ba09": "Quitar proyecto",
    "403ea72058c9e917": "Reintentar",
@@ -663,7 +664,7 @@ index e4a23bfa7a..a3bdeb6b41 100644
    "0b4734029bbd1829": "El script se eliminó, pero no se pudo quitar su atajo de teclado porque cambiaron los permisos.",
    "547d15c444d601ac": "El script se guardó, pero esta conexión ya no puede cambiar los atajos de teclado.",
    "a58c31c2faf929f3": "No se encontró el script.",
-@@ -17974,6 +17986,11 @@
+@@ -9334,6 +9346,11 @@
    "c6cf90f7bf8cd51f": "Submódulos de worktrees",
    "2c2b437431e4cd1d": "No hay proveedores disponibles",
    "561c7b30cbf698ec": "Última selección",
@@ -675,7 +676,7 @@ index e4a23bfa7a..a3bdeb6b41 100644
    "114072624c01ed47": "Buscando archivos del proyecto…",
    "7fed42bf1b2dc8d9": "Indexando archivos del proyecto…",
    "de9855441857d0f2": "No hay archivos de imagen coincidentes.",
-@@ -21296,7 +21313,6 @@
+@@ -11694,7 +11711,6 @@
    "e53f6cbec5550e10": "reanudar en ejecución activo interrumpido trabajo reiniciar máquina fallo actualización de escritorio automáticamente",
    "613eaeb9848690c9": "caffeinate reposo evitar mantener activo energía portátil tapa inhibir",
    "24206b260a0da7a9": "Load direnv environment",
@@ -683,7 +684,7 @@ index e4a23bfa7a..a3bdeb6b41 100644
    "97da9f198299a802": "equilibrado rendimiento ahorro de batería avanzado git fetch proveedor estado actualizar host energía monitor inactivo política",
    "2daed4667c7dad3b": "espacio de trabajo predeterminado modo borrador local worktree",
    "bc2c491bd598d957": "Submódulos",
-@@ -21376,6 +21392,8 @@
+@@ -11775,6 +11791,8 @@
    "2188f8c4a49df39f": "pull request pr revisión guiada guía preferencias gusto prompt personalizado",
    "461a015c5a76d153": "comandos scripts configuración ejecutar servidor de desarrollo checkout worktree t3.json importar",
    "fa837fdbe5649031": "carpetas seguidas multi repo espacio de trabajo code-workspace volver a escanear añadir carpeta",
@@ -693,10 +694,10 @@ index e4a23bfa7a..a3bdeb6b41 100644
    "1101a5eddb2993e3": "máquina glifo barra lateral mac mini studio portátil escritorio servidor nube vm",
    "5c848638dd4603b3": "apagar encender desactivar activar servidor local agentes solo remoto reiniciar",
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index fef0d0beb7..41c4ea4cf4 100644
+index 9ac0deea2d8..f26ed25c3ca 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -10831,6 +10831,8 @@
+@@ -5186,6 +5186,8 @@
    "cc79e9adf707d227": ["Depuis ", ["sources"]],
    "bdcef6cf8a531442": [["label"], " : ", ["left"], " % restants sur ", ["accounts"], " comptes"],
    "fb9a968239b0bfc2": [["label"], " : ", ["value"]],
@@ -705,7 +706,7 @@ index fef0d0beb7..41c4ea4cf4 100644
    "3484ce88f43275a5": "L’API Presse-papiers n’est pas disponible pour copier la demande à l’administrateur.",
    "2009fe299751c846": "Impossible de copier la demande à l’administrateur dans le presse-papiers.",
    "3dcd23340601462b": "Demande copiée",
-@@ -11461,6 +11463,7 @@
+@@ -5652,6 +5654,7 @@
    "bc3eb65b3b8e1dd9": "Lignée",
    "ae019410a77801db": "Tâches de l’agent",
    "8adb8d5bf0dd8021": "Charge de la machine",
@@ -713,7 +714,7 @@ index fef0d0beb7..41c4ea4cf4 100644
    "65ffeb57c792abf4": "Lignée et discussions annexes",
    "be81ceabbb653b72": ["Modification de ", ["label"]],
    "0f8f5455c3cd666f": ["Fichier créé · ", ["label"]],
-@@ -11745,6 +11748,15 @@
+@@ -5818,6 +5821,15 @@
    "1000b45bd0874a08": "Réessayez pour récupérer le dépôt.",
    "64a465553433ba09": "Retirer le projet",
    "403ea72058c9e917": "Réessayer",
@@ -729,7 +730,7 @@ index fef0d0beb7..41c4ea4cf4 100644
    "0b4734029bbd1829": "Le script a été supprimé, mais son raccourci clavier n’a pas pu être retiré car les autorisations ont changé.",
    "547d15c444d601ac": "Le script a été enregistré, mais cette connexion ne peut plus modifier les raccourcis clavier.",
    "a58c31c2faf929f3": "Script introuvable.",
-@@ -18065,6 +18077,11 @@
+@@ -9386,6 +9398,11 @@
    "c6cf90f7bf8cd51f": "Sous-modules des worktrees",
    "2c2b437431e4cd1d": "Aucun fournisseur disponible",
    "561c7b30cbf698ec": "Dernière sélection",
@@ -741,7 +742,7 @@ index fef0d0beb7..41c4ea4cf4 100644
    "114072624c01ed47": "Recherche dans les fichiers du projet…",
    "7fed42bf1b2dc8d9": "Indexation des fichiers du projet…",
    "de9855441857d0f2": "Aucun fichier image correspondant.",
-@@ -21427,7 +21444,6 @@
+@@ -11757,7 +11774,6 @@
    "e53f6cbec5550e10": "reprendre en cours actif interrompu travail redémarrer redémarrage machine plantage mise à jour bureau automatiquement",
    "613eaeb9848690c9": "caffeinate veille empêcher rester éveillé alimentation portable capot inhiber",
    "24206b260a0da7a9": "Load direnv environment",
@@ -749,7 +750,7 @@ index fef0d0beb7..41c4ea4cf4 100644
    "97da9f198299a802": "équilibré performances économie batterie avancé git fetch fournisseur état actualisation hôte énergie surveillance inactif politique",
    "2daed4667c7dad3b": "espace de travail par défaut mode brouillon local worktree",
    "bc2c491bd598d957": "Sous-modules",
-@@ -21507,6 +21523,8 @@
+@@ -11838,6 +11854,8 @@
    "2188f8c4a49df39f": "pull request pr revue guidée guide préférences goût prompt personnalisé",
    "461a015c5a76d153": "commandes scripts configuration exécuter serveur de dev extraction worktree t3.json importer",
    "fa837fdbe5649031": "dossiers suivis multi dépôt espace de travail code-workspace réanalyser ajouter dossier",
@@ -759,10 +760,10 @@ index fef0d0beb7..41c4ea4cf4 100644
    "1101a5eddb2993e3": "machine glyphe barre latérale mac mini studio portable bureau serveur cloud vm",
    "5c848638dd4603b3": "désactiver activer serveur local agents distant uniquement redémarrer",
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index bf1bc6bf7a..da9834a9a8 100644
+index cd14b69af48..5d92bb0a637 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -10259,6 +10259,8 @@
+@@ -5239,6 +5239,8 @@
    "cc79e9adf707d227": ["取得元: ", ["sources"]],
    "bdcef6cf8a531442": [["label"], ": ", ["accounts"], " 個のアカウントで残り ", ["left"], "%"],
    "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
@@ -771,7 +772,7 @@ index bf1bc6bf7a..da9834a9a8 100644
    "3484ce88f43275a5": "管理者へのリクエストをコピーする際にクリップボード API を利用できませんでした。",
    "2009fe299751c846": "管理者へのリクエストをクリップボードにコピーできませんでした。",
    "3dcd23340601462b": "リクエストをコピーしました",
-@@ -10876,6 +10878,7 @@
+@@ -5690,6 +5692,7 @@
    "bc3eb65b3b8e1dd9": "系譜",
    "ae019410a77801db": "エージェントのタスク",
    "8adb8d5bf0dd8021": "マシンの負荷",
@@ -779,7 +780,7 @@ index bf1bc6bf7a..da9834a9a8 100644
    "65ffeb57c792abf4": "系譜とサイドチャット",
    "be81ceabbb653b72": [["label"], " を編集中"],
    "0f8f5455c3cd666f": [["label"], " を作成しました"],
-@@ -11143,6 +11146,15 @@
+@@ -5847,6 +5850,15 @@
    "1000b45bd0874a08": "リポジトリを取り込むには再試行してください。",
    "64a465553433ba09": "プロジェクトを削除",
    "403ea72058c9e917": "再試行",
@@ -795,7 +796,7 @@ index bf1bc6bf7a..da9834a9a8 100644
    "0b4734029bbd1829": "スクリプトは削除されましたが、権限が変更されたため、キーボードショートカットを削除できませんでした。",
    "547d15c444d601ac": "スクリプトは保存されましたが、この接続ではキーボードショートカットを変更できなくなりました。",
    "a58c31c2faf929f3": "スクリプトが見つかりません。",
-@@ -17124,6 +17136,11 @@
+@@ -9413,6 +9425,11 @@
    "c6cf90f7bf8cd51f": "ワークツリーのサブモジュール",
    "2c2b437431e4cd1d": "利用できるプロバイダーはありません",
    "561c7b30cbf698ec": "前回の選択",
@@ -807,7 +808,7 @@ index bf1bc6bf7a..da9834a9a8 100644
    "114072624c01ed47": "プロジェクトのファイルを検索しています…",
    "7fed42bf1b2dc8d9": "プロジェクトのファイルをインデックスしています…",
    "de9855441857d0f2": "一致する画像ファイルはありません。",
-@@ -20409,7 +20426,6 @@
+@@ -11774,7 +11791,6 @@
    "e53f6cbec5550e10": "再開 実行中 アクティブ 中断 作業 再起動 マシン クラッシュ デスクトップ 更新 自動 resume",
    "613eaeb9848690c9": "caffeinate スリープ 防止 スリープしない 電源 ノートパソコン 蓋 inhibit sleep",
    "24206b260a0da7a9": "Load direnv environment",
@@ -815,7 +816,7 @@ index bf1bc6bf7a..da9834a9a8 100644
    "97da9f198299a802": "バランス パフォーマンス バッテリー節約 詳細 Git フェッチ プロバイダー ヘルス 更新 ホスト 電源 モニター アイドル ポリシー battery",
    "2daed4667c7dad3b": "デフォルト ワークスペース モード 下書き ローカル ワークツリー workspace",
    "bc2c491bd598d957": "サブモジュール",
-@@ -20489,6 +20505,8 @@
+@@ -11855,6 +11871,8 @@
    "2188f8c4a49df39f": "プルリクエスト PR ガイド付き レビュー ガイド 好み テイスト プロンプト カスタム review guide",
    "461a015c5a76d153": "コマンド スクリプト セットアップ 実行 開発サーバー チェックアウト ワークツリー t3.json インポート scripts",
    "fa837fdbe5649031": "追跡フォルダー マルチリポジトリ ワークスペース code-workspace 再スキャン フォルダーを追加 tracked folders multi repo",
@@ -825,10 +826,10 @@ index bf1bc6bf7a..da9834a9a8 100644
    "1101a5eddb2993e3": "マシン グリフ サイドバー Mac mini Studio ノートパソコン デスクトップ サーバー クラウド VM machine",
    "5c848638dd4603b3": "オフ オン 無効 有効 ローカルサーバー エージェント リモートのみ 再起動 local server",
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index 8b1ceefe43..71958bd411 100644
+index 9e26ea9a891..4e191b1dba8 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -10112,6 +10112,8 @@
+@@ -4467,6 +4467,8 @@
    "cc79e9adf707d227": ["출처: ", ["sources"]],
    "bdcef6cf8a531442": [["label"], ": 계정 ", ["accounts"], "개에서 ", ["left"], "% 남음"],
    "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
@@ -837,7 +838,7 @@ index 8b1ceefe43..71958bd411 100644
    "3484ce88f43275a5": "관리자 요청을 복사하는 중 클립보드 API를 사용할 수 없습니다.",
    "2009fe299751c846": "관리자 요청을 클립보드에 복사하지 못했습니다.",
    "3dcd23340601462b": "요청 복사됨",
-@@ -10724,6 +10726,7 @@
+@@ -4911,6 +4913,7 @@
    "bc3eb65b3b8e1dd9": "계보",
    "ae019410a77801db": "에이전트 작업",
    "8adb8d5bf0dd8021": "머신 부하",
@@ -845,7 +846,7 @@ index 8b1ceefe43..71958bd411 100644
    "65ffeb57c792abf4": "계보 및 사이드 채팅",
    "be81ceabbb653b72": [["label"], " 편집 중"],
    "0f8f5455c3cd666f": [["label"], " 생성 완료"],
-@@ -10993,6 +10996,15 @@
+@@ -5068,6 +5071,15 @@
    "1000b45bd0874a08": "저장소를 가져오려면 다시 시도하세요.",
    "64a465553433ba09": "프로젝트 제거",
    "403ea72058c9e917": "다시 시도",
@@ -861,7 +862,7 @@ index 8b1ceefe43..71958bd411 100644
    "0b4734029bbd1829": "스크립트를 삭제했지만 권한이 변경되어 단축키를 제거할 수 없습니다.",
    "547d15c444d601ac": "스크립트를 저장했지만 이 연결로는 더 이상 단축키를 변경할 수 없습니다.",
    "a58c31c2faf929f3": "스크립트를 찾을 수 없습니다.",
-@@ -17012,6 +17024,11 @@
+@@ -8577,6 +8589,11 @@
    "c6cf90f7bf8cd51f": "워크트리 하위 모듈",
    "2c2b437431e4cd1d": "사용 가능한 제공자가 없습니다",
    "561c7b30cbf698ec": "마지막 선택",
@@ -873,7 +874,7 @@ index 8b1ceefe43..71958bd411 100644
    "114072624c01ed47": "프로젝트 파일 검색 중…",
    "7fed42bf1b2dc8d9": "프로젝트 파일 색인 중…",
    "de9855441857d0f2": "일치하는 이미지 파일이 없습니다.",
-@@ -20261,7 +20278,6 @@
+@@ -10938,7 +10955,6 @@
    "e53f6cbec5550e10": "재개 실행 중 활성 중단된 작업 다시 시작 재부팅 머신 충돌 데스크톱 업데이트 자동",
    "613eaeb9848690c9": "caffeinate 절전 방지 깨어 있기 전원 노트북 덮개 inhibit",
    "24206b260a0da7a9": "Load direnv environment",
@@ -881,7 +882,7 @@ index 8b1ceefe43..71958bd411 100644
    "97da9f198299a802": "균형 성능 배터리 절약 고급 git 가져오기 제공자 상태 새로 고침 호스트 전원 모니터 유휴 정책",
    "2daed4667c7dad3b": "기본 작업 영역 모드 초안 로컬 워크트리",
    "bc2c491bd598d957": "하위 모듈",
-@@ -20341,6 +20357,8 @@
+@@ -11019,6 +11035,8 @@
    "2188f8c4a49df39f": "풀 리퀘스트 PR 안내 검토 가이드 기본 설정 취향 프롬프트 사용자 지정",
    "461a015c5a76d153": "명령 스크립트 설정 실행 개발 서버 체크아웃 워크트리 t3.json 가져오기",
    "fa837fdbe5649031": "추적 폴더 멀티 저장소 작업 영역 code-workspace 다시 스캔 폴더 추가",
@@ -891,10 +892,10 @@ index 8b1ceefe43..71958bd411 100644
    "1101a5eddb2993e3": "머신 아이콘 사이드바 mac mini studio 노트북 데스크톱 서버 클라우드 vm",
    "5c848638dd4603b3": "끄기 켜기 사용 안 함 사용 로컬 서버 에이전트 원격 전용 다시 시작",
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 174c290af8..78c6d302ec 100644
+index b7567cd8ae6..452c449bdfb 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -11774,6 +11774,8 @@
+@@ -5664,6 +5664,8 @@
    "cc79e9adf707d227": ["Źródła: ", ["sources"]],
    "bdcef6cf8a531442": [["label"], ": pozostało ", ["left"], "% na ", ["accounts"], " kontach"],
    "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
@@ -903,7 +904,7 @@ index 174c290af8..78c6d302ec 100644
    "3484ce88f43275a5": "Clipboard API jest niedostępne podczas kopiowania żądania do administratora.",
    "2009fe299751c846": "Nie udało się skopiować żądania dla administratora do schowka.",
    "3dcd23340601462b": "Skopiowano żądanie",
-@@ -12430,6 +12432,7 @@
+@@ -6137,6 +6139,7 @@
    "bc3eb65b3b8e1dd9": "Pochodzenie",
    "ae019410a77801db": "Zadania agenta",
    "8adb8d5bf0dd8021": "Obciążenie maszyny",
@@ -911,7 +912,7 @@ index 174c290af8..78c6d302ec 100644
    "65ffeb57c792abf4": "Pochodzenie i czaty poboczne",
    "be81ceabbb653b72": ["Edytowanie ", ["label"]],
    "0f8f5455c3cd666f": ["Utworzono ", ["label"]],
-@@ -12747,6 +12750,15 @@
+@@ -6317,6 +6320,15 @@
    "1000b45bd0874a08": "Ponów, aby sprowadzić repozytorium.",
    "64a465553433ba09": "Usuń projekt",
    "403ea72058c9e917": "Ponów",
@@ -927,7 +928,7 @@ index 174c290af8..78c6d302ec 100644
    "0b4734029bbd1829": "Skrypt został usunięty, ale nie udało się usunąć jego skrótu klawiszowego, bo zmieniły się uprawnienia.",
    "547d15c444d601ac": "Skrypt został zapisany, ale to połączenie nie może już zmieniać skrótów klawiszowych.",
    "a58c31c2faf929f3": "Nie znaleziono skryptu.",
-@@ -19446,6 +19458,11 @@
+@@ -9996,6 +10008,11 @@
    "c6cf90f7bf8cd51f": "Submoduły worktree",
    "2c2b437431e4cd1d": "Brak dostępnych dostawców",
    "561c7b30cbf698ec": "Ostatnio wybrane",
@@ -939,7 +940,7 @@ index 174c290af8..78c6d302ec 100644
    "114072624c01ed47": "Przeszukiwanie plików projektu…",
    "7fed42bf1b2dc8d9": "Indeksowanie plików projektu…",
    "de9855441857d0f2": "Brak pasujących plików obrazów.",
-@@ -22859,7 +22876,6 @@
+@@ -12377,7 +12394,6 @@
    "e53f6cbec5550e10": "wznów uruchomione aktywne przerwane praca restart ponowne uruchomienie maszyna awaria pulpit aktualizacja automatycznie",
    "613eaeb9848690c9": "caffeinate uśpienie zapobiegaj nie usypiaj zasilanie laptop pokrywa blokuj",
    "24206b260a0da7a9": "Load direnv environment",
@@ -947,7 +948,7 @@ index 174c290af8..78c6d302ec 100644
    "97da9f198299a802": "zrównoważony wydajność oszczędzanie baterii zaawansowane git fetch dostawca zdrowie odśwież host zasilanie monitor bezczynność zasady",
    "2daed4667c7dad3b": "domyślny obszar roboczy tryb szkic lokalny worktree",
    "bc2c491bd598d957": "Submoduły",
-@@ -22939,6 +22955,8 @@
+@@ -12458,6 +12474,8 @@
    "2188f8c4a49df39f": "pull request pr prowadzony przegląd przewodnik preferencje gust prompt własne",
    "461a015c5a76d153": "komendy skrypty konfiguracja uruchom serwer dev checkout worktree t3.json import",
    "fa837fdbe5649031": "śledzone foldery multi repo obszar roboczy code-workspace przeskanuj ponownie dodaj folder",
@@ -957,10 +958,10 @@ index 174c290af8..78c6d302ec 100644
    "1101a5eddb2993e3": "maszyna glif panel boczny mac mini studio laptop pulpit serwer chmura vm",
    "5c848638dd4603b3": "wyłącz włącz wyłącz włącz lokalny serwer agenci tylko zdalnie restart",
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index a277fbdc02..7513983299 100644
+index bc0b00cfbc1..921d6db46ec 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -10794,6 +10794,8 @@
+@@ -5119,6 +5119,8 @@
    "cc79e9adf707d227": ["De ", ["sources"]],
    "bdcef6cf8a531442": [["label"], ": ", ["left"], "% restante em ", ["accounts"], " contas"],
    "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
@@ -969,7 +970,7 @@ index a277fbdc02..7513983299 100644
    "3484ce88f43275a5": "A API da área de transferência não está disponível ao copiar o pedido para o administrador.",
    "2009fe299751c846": "Falha ao copiar o pedido para o administrador para a área de transferência.",
    "3dcd23340601462b": "Pedido copiado",
-@@ -11424,6 +11426,7 @@
+@@ -5572,6 +5574,7 @@
    "bc3eb65b3b8e1dd9": "Linhagem",
    "ae019410a77801db": "Tarefas do agente",
    "8adb8d5bf0dd8021": "Carga da máquina",
@@ -977,7 +978,7 @@ index a277fbdc02..7513983299 100644
    "65ffeb57c792abf4": "Linhagem e conversas paralelas",
    "be81ceabbb653b72": ["Editando ", ["label"]],
    "0f8f5455c3cd666f": ["Criou ", ["label"]],
-@@ -11709,6 +11712,15 @@
+@@ -5737,6 +5740,15 @@
    "1000b45bd0874a08": "Tente novamente para trazer o repositório.",
    "64a465553433ba09": "Remover projeto",
    "403ea72058c9e917": "Tentar novamente",
@@ -993,7 +994,7 @@ index a277fbdc02..7513983299 100644
    "0b4734029bbd1829": "O script foi excluído, mas o atalho de teclado não pôde ser removido porque a permissão mudou.",
    "547d15c444d601ac": "O script foi salvo, mas esta conexão não pode mais alterar atalhos de teclado.",
    "a58c31c2faf929f3": "Script não encontrado.",
-@@ -18012,6 +18024,11 @@
+@@ -9295,6 +9307,11 @@
    "c6cf90f7bf8cd51f": "Submódulos do worktree",
    "2c2b437431e4cd1d": "Nenhum provedor disponível",
    "561c7b30cbf698ec": "Último selecionado",
@@ -1005,7 +1006,7 @@ index a277fbdc02..7513983299 100644
    "114072624c01ed47": "Pesquisando arquivos do projeto…",
    "7fed42bf1b2dc8d9": "Indexando arquivos do projeto…",
    "de9855441857d0f2": "Nenhum arquivo de imagem correspondente.",
-@@ -21335,7 +21352,6 @@
+@@ -11656,7 +11673,6 @@
    "e53f6cbec5550e10": "retomar em execução ativo interrompido trabalho reiniciar reboot máquina falha atualização do desktop automaticamente",
    "613eaeb9848690c9": "caffeinate repouso impedir manter acordado energia notebook tampa inibir",
    "24206b260a0da7a9": "Load direnv environment",
@@ -1013,7 +1014,7 @@ index a277fbdc02..7513983299 100644
    "97da9f198299a802": "equilibrado desempenho economia de bateria avançado git fetch verificação de provedores atualizar host energia monitor política de ociosidade",
    "2daed4667c7dad3b": "workspace padrão modo rascunho local worktree",
    "bc2c491bd598d957": "Submódulos",
-@@ -21415,6 +21431,8 @@
+@@ -11737,6 +11753,8 @@
    "2188f8c4a49df39f": "pull request pr revisão guiada guia preferências gosto prompt personalizado",
    "461a015c5a76d153": "comandos scripts setup executar servidor dev checkout worktree t3.json importar",
    "fa837fdbe5649031": "pastas rastreadas multi repo workspace code-workspace reescanear adicionar pasta",
@@ -1023,10 +1024,10 @@ index a277fbdc02..7513983299 100644
    "1101a5eddb2993e3": "máquina glifo barra lateral mac mini studio notebook desktop servidor nuvem vm",
    "5c848638dd4603b3": "desligar ligar desativar ativar servidor local agentes só remoto reiniciar",
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index 081da3f84b..da2b8b0544 100644
+index 9f209a66073..bd0ea7ac003 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -11693,6 +11693,8 @@
+@@ -5552,6 +5552,8 @@
    "cc79e9adf707d227": ["Источник: ", ["sources"]],
    "bdcef6cf8a531442": [["label"], ": осталось ", ["left"], "% на ", ["accounts"], " аккаунтах"],
    "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
@@ -1035,7 +1036,7 @@ index 081da3f84b..da2b8b0544 100644
    "3484ce88f43275a5": "API буфера обмена недоступен при копировании запроса администратору.",
    "2009fe299751c846": "Не удалось скопировать запрос администратору в буфер обмена.",
    "3dcd23340601462b": "Запрос скопирован",
-@@ -12353,6 +12355,7 @@
+@@ -6025,6 +6027,7 @@
    "bc3eb65b3b8e1dd9": "Родословная",
    "ae019410a77801db": "Задачи агента",
    "8adb8d5bf0dd8021": "Нагрузка на машину",
@@ -1043,7 +1044,7 @@ index 081da3f84b..da2b8b0544 100644
    "65ffeb57c792abf4": "Происхождение и побочные чаты",
    "be81ceabbb653b72": ["Редактирование ", ["label"]],
    "0f8f5455c3cd666f": ["Создан файл ", ["label"]],
-@@ -12671,6 +12674,15 @@
+@@ -6207,6 +6210,15 @@
    "1000b45bd0874a08": "Повторите, чтобы получить репозиторий.",
    "64a465553433ba09": "Удалить проект",
    "403ea72058c9e917": "Повторить",
@@ -1059,7 +1060,7 @@ index 081da3f84b..da2b8b0544 100644
    "0b4734029bbd1829": "Скрипт удалён, но его сочетание клавиш не удалось удалить: изменились разрешения.",
    "547d15c444d601ac": "Скрипт сохранён, но это подключение больше не может менять сочетания клавиш.",
    "a58c31c2faf929f3": "Скрипт не найден.",
-@@ -19243,6 +19255,11 @@
+@@ -9924,6 +9936,11 @@
    "c6cf90f7bf8cd51f": "Подмодули рабочих деревьев",
    "2c2b437431e4cd1d": "Нет доступных провайдеров",
    "561c7b30cbf698ec": "Последний выбранный",
@@ -1071,7 +1072,7 @@ index 081da3f84b..da2b8b0544 100644
    "114072624c01ed47": "Поиск файлов проекта…",
    "7fed42bf1b2dc8d9": "Индексация файлов проекта…",
    "de9855441857d0f2": "Нет подходящих изображений.",
-@@ -22680,7 +22697,6 @@
+@@ -12335,7 +12352,6 @@
    "e53f6cbec5550e10": "возобновить выполняющаяся активная прерванная работа перезапуск перезагрузка компьютер сбой обновление десктоп автоматически",
    "613eaeb9848690c9": "caffeinate сон не давать уснуть бодрствование питание ноутбук крышка блокировать",
    "24206b260a0da7a9": "Load direnv environment",
@@ -1079,7 +1080,7 @@ index 081da3f84b..da2b8b0544 100644
    "97da9f198299a802": "сбалансированный производительность экономия батареи дополнительно git fetch проверка провайдеров обновление питание хоста монитор простой политика",
    "2daed4667c7dad3b": "рабочая область по умолчанию режим черновик локально рабочее дерево",
    "bc2c491bd598d957": "Подмодули",
-@@ -22760,6 +22776,8 @@
+@@ -12416,6 +12432,8 @@
    "2188f8c4a49df39f": "пул-реквест pr управляемое ревью руководство предпочтения вкус промпт свой",
    "461a015c5a76d153": "команды скрипты настройка запуск dev-сервер checkout рабочее дерево t3.json импорт",
    "fa837fdbe5649031": "отслеживаемые папки несколько репозиториев рабочая область code-workspace пересканировать добавить папку",
@@ -1089,10 +1090,10 @@ index 081da3f84b..da2b8b0544 100644
    "1101a5eddb2993e3": "значок компьютера боковая панель mac mini studio ноутбук десктоп сервер облако vm",
    "5c848638dd4603b3": "выключить включить отключить локальный сервер агенты только удалённо перезапуск",
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 303da02d9b..a02600548a 100644
+index 5c483fc6c49..5dcb48e6350 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -10719,6 +10719,8 @@
+@@ -4913,6 +4913,8 @@
    "cc79e9adf707d227": ["Från ", ["sources"]],
    "bdcef6cf8a531442": [["label"], ": ", ["left"], " % kvar över ", ["accounts"], " konton"],
    "fb9a968239b0bfc2": [["label"], ": ", ["value"]],
@@ -1101,7 +1102,7 @@ index 303da02d9b..a02600548a 100644
    "3484ce88f43275a5": "Urklipps-API:t är inte tillgängligt vid kopiering av administratörsbegäran.",
    "2009fe299751c846": "Kunde inte kopiera administratörsbegäran till urklipp.",
    "3dcd23340601462b": "Begäran kopierades",
-@@ -11349,6 +11351,7 @@
+@@ -5373,6 +5375,7 @@
    "bc3eb65b3b8e1dd9": "Härkomst",
    "ae019410a77801db": "Agentuppgifter",
    "8adb8d5bf0dd8021": "Datorns belastning",
@@ -1109,7 +1110,7 @@ index 303da02d9b..a02600548a 100644
    "65ffeb57c792abf4": "Härkomst och sidochattar",
    "be81ceabbb653b72": ["Redigerar ", ["label"]],
    "0f8f5455c3cd666f": ["Skapade ", ["label"]],
-@@ -11629,6 +11632,15 @@
+@@ -5532,6 +5535,15 @@
    "1000b45bd0874a08": "Försök igen för att hämta in repot.",
    "64a465553433ba09": "Ta bort projekt",
    "403ea72058c9e917": "Försök igen",
@@ -1125,7 +1126,7 @@ index 303da02d9b..a02600548a 100644
    "0b4734029bbd1829": "Skriptet togs bort, men dess kortkommando kunde inte tas bort eftersom behörigheten ändrades.",
    "547d15c444d601ac": "Skriptet sparades, men den här anslutningen kan inte längre ändra kortkommandon.",
    "a58c31c2faf929f3": "Skriptet hittades inte.",
-@@ -17870,6 +17882,11 @@
+@@ -9075,6 +9087,11 @@
    "c6cf90f7bf8cd51f": "Worktree-submoduler",
    "2c2b437431e4cd1d": "Inga leverantörer tillgängliga",
    "561c7b30cbf698ec": "Senast vald",
@@ -1137,7 +1138,7 @@ index 303da02d9b..a02600548a 100644
    "114072624c01ed47": "Söker i projektfiler…",
    "7fed42bf1b2dc8d9": "Indexerar projektfiler…",
    "de9855441857d0f2": "Inga matchande bildfiler.",
-@@ -21197,7 +21214,6 @@
+@@ -11438,7 +11455,6 @@
    "e53f6cbec5550e10": "återuppta pågående aktiv avbrutet arbete omstart starta om dator krasch skrivbord uppdatering automatiskt",
    "613eaeb9848690c9": "caffeinate viloläge förhindra håll vaken ström laptop lock förhindra",
    "24206b260a0da7a9": "Load direnv environment",
@@ -1145,7 +1146,7 @@ index 303da02d9b..a02600548a 100644
    "97da9f198299a802": "balanserad prestanda batterisparläge avancerat git fetch leverantör hälsa uppdatera värd ström övervakning inaktiv policy",
    "2daed4667c7dad3b": "standard arbetsyta läge utkast lokal worktree",
    "bc2c491bd598d957": "Submoduler",
-@@ -21277,6 +21293,8 @@
+@@ -11519,6 +11535,8 @@
    "2188f8c4a49df39f": "pull request pr guidad granskning guide inställningar smak prompt anpassad",
    "461a015c5a76d153": "kommandon skript konfiguration kör dev-server utcheckning worktree t3.json importera",
    "fa837fdbe5649031": "spårade mappar multi repo arbetsyta code-workspace skanna om lägg till mapp",
@@ -1155,10 +1156,10 @@ index 303da02d9b..a02600548a 100644
    "1101a5eddb2993e3": "dator symbol sidofält mac mini studio laptop skrivbord server moln vm",
    "5c848638dd4603b3": "stäng av slå på inaktivera aktivera lokal server agenter bara fjärr starta om",
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index ddfe377ba0..dade25dafd 100644
+index 909f3d3d1e3..c58645bf421 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -9903,6 +9903,8 @@
+@@ -4264,6 +4264,8 @@
    "cc79e9adf707d227": ["来自 ", ["sources"]],
    "bdcef6cf8a531442": [["label"], "：", ["accounts"], " 个账号共剩余 ", ["left"], "%"],
    "fb9a968239b0bfc2": [["label"], "：", ["value"]],
@@ -1167,7 +1168,7 @@ index ddfe377ba0..dade25dafd 100644
    "3484ce88f43275a5": "复制管理员请求时剪贴板 API 不可用。",
    "2009fe299751c846": "无法将管理员请求复制到剪贴板。",
    "3dcd23340601462b": "已复制申请",
-@@ -10508,6 +10510,7 @@
+@@ -4704,6 +4706,7 @@
    "bc3eb65b3b8e1dd9": "会话关系",
    "ae019410a77801db": "智能体任务",
    "8adb8d5bf0dd8021": "机器负载",
@@ -1175,7 +1176,7 @@ index ddfe377ba0..dade25dafd 100644
    "65ffeb57c792abf4": "谱系和侧边聊天",
    "be81ceabbb653b72": ["正在编辑 ", ["label"]],
    "0f8f5455c3cd666f": ["已创建 ", ["label"]],
-@@ -10756,6 +10759,15 @@
+@@ -4861,6 +4864,15 @@
    "1000b45bd0874a08": "重试即可重新获取仓库。",
    "64a465553433ba09": "移除项目",
    "403ea72058c9e917": "重试",
@@ -1191,7 +1192,7 @@ index ddfe377ba0..dade25dafd 100644
    "0b4734029bbd1829": "脚本已删除，但由于权限变化，无法移除它的快捷键。",
    "547d15c444d601ac": "脚本已保存，但此连接已无法修改快捷键。",
    "a58c31c2faf929f3": "找不到脚本。",
-@@ -16711,6 +16723,11 @@
+@@ -8374,6 +8386,11 @@
    "c6cf90f7bf8cd51f": "工作树子模块",
    "2c2b437431e4cd1d": "没有可用的提供方",
    "561c7b30cbf698ec": "上次选择",
@@ -1203,7 +1204,7 @@ index ddfe377ba0..dade25dafd 100644
    "114072624c01ed47": "正在搜索项目文件…",
    "7fed42bf1b2dc8d9": "正在索引项目文件…",
    "de9855441857d0f2": "没有匹配的图片文件。",
-@@ -19917,7 +19934,6 @@
+@@ -10722,7 +10739,6 @@
    "e53f6cbec5550e10": "恢复 运行中 活跃 中断 工作 重启 重新启动 机器 崩溃 桌面 更新 自动",
    "613eaeb9848690c9": "caffeinate 睡眠 阻止 保持唤醒 电源 笔记本 盖子 抑制",
    "24206b260a0da7a9": "Load direnv environment",
@@ -1211,7 +1212,7 @@ index ddfe377ba0..dade25dafd 100644
    "97da9f198299a802": "平衡 性能 省电 高级 git 获取 提供方 健康 刷新 主机 电源 监控 空闲 策略",
    "2daed4667c7dad3b": "默认 工作区 模式 草稿 本地 工作树",
    "bc2c491bd598d957": "子模块",
-@@ -19997,6 +20013,8 @@
+@@ -10803,6 +10819,8 @@
    "2188f8c4a49df39f": "PR pr 引导式 审查 指南 偏好 品味 提示词 自定义",
    "461a015c5a76d153": "命令 脚本 设置 运行 开发服务器 工作副本 工作树 t3.json 导入",
    "fa837fdbe5649031": "跟踪的文件夹 多仓库 工作区 code-workspace 重新扫描 添加文件夹",
