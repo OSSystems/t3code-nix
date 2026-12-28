@@ -1,4 +1,4 @@
-From 99fdae307430ddc50617588af65c84ab845f331d Mon Sep 17 00:00:00 2001
+From b640d2251e13a325d6f7b6be3abb7b6d412730bd Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.com.br>
 Date: Fri, 30 Oct 2026 07:59:53 -0300
 Subject: [PATCH 04/13] fix(acp): registry agents resolve their binary on the
@@ -15,7 +15,7 @@ environment's own variables on top.
 
 diff --git a/packages/provider-acp-registry/src/server/adapter.test.ts b/packages/provider-acp-registry/src/server/adapter.test.ts
 new file mode 100644
-index 0000000000..14524e244f
+index 00000000000..14524e244f0
 --- /dev/null
 +++ b/packages/provider-acp-registry/src/server/adapter.test.ts
 @@ -0,0 +1,38 @@
@@ -58,10 +58,10 @@ index 0000000000..14524e244f
 +  );
 +});
 diff --git a/packages/provider-acp-registry/src/server/adapter.ts b/packages/provider-acp-registry/src/server/adapter.ts
-index d984884696..405a27d564 100644
+index 01454a07f9b..2171061028a 100644
 --- a/packages/provider-acp-registry/src/server/adapter.ts
 +++ b/packages/provider-acp-registry/src/server/adapter.ts
-@@ -135,6 +135,29 @@ export function acpRegistryPromptFailure(agentId: string, cause: unknown) {
+@@ -154,6 +154,29 @@ export function acpRegistryPromptFailure(agentId: string, cause: unknown) {
    });
  }
  
@@ -91,7 +91,7 @@ index d984884696..405a27d564 100644
  function makeAcpRegistryRuntime(
    options: AcpRegistryAdapterOptions,
    catalog: AcpRegistrySupport.AcpRegistryCatalog["Service"],
-@@ -148,34 +171,27 @@ function makeAcpRegistryRuntime(
+@@ -167,34 +190,27 @@ function makeAcpRegistryRuntime(
    > =>
      Effect.gen(function* () {
        const { processEnvironment, direnvEnvironment, ...runtimeInput } = input;

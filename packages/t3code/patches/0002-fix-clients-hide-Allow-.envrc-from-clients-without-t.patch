@@ -1,4 +1,4 @@
-From 797e082780362c9fce46cabc0b92c3475083fa35 Mon Sep 17 00:00:00 2001
+From c5913cd9345bdad2de81a6f804b9342d8036d601 Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:00:09 -0300
 Subject: [PATCH 02/13] fix(clients): hide Allow .envrc from clients without
@@ -15,10 +15,10 @@ without the grant; the warning itself still shows.
  2 files changed, 8 insertions(+)
 
 diff --git a/apps/mobile/src/features/threads/thread-work-log.tsx b/apps/mobile/src/features/threads/thread-work-log.tsx
-index bca02c313e..b6072ed9f2 100644
+index 0d6ec4c3357..0d1494b0f99 100644
 --- a/apps/mobile/src/features/threads/thread-work-log.tsx
 +++ b/apps/mobile/src/features/threads/thread-work-log.tsx
-@@ -1039,6 +1039,9 @@ function AllowDirenvButton(props: {
+@@ -1177,6 +1177,9 @@ function AllowDirenvButton(props: {
    const [state, setState] = useState<"idle" | "pending" | "allowed">(() =>
      allowedDirenvWarnings.has(props.warningId) ? "allowed" : "idle",
    );
@@ -29,10 +29,10 @@ index bca02c313e..b6072ed9f2 100644
      <Pressable
        accessibilityRole="button"
 diff --git a/apps/web/src/components/chat/TimelineWorkEntryRow.tsx b/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
-index 1c5248bdc2..0d003a0370 100644
+index de9ea430832..1f911cf672d 100644
 --- a/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
 +++ b/apps/web/src/components/chat/TimelineWorkEntryRow.tsx
-@@ -382,6 +382,11 @@ function AllowDirenvButton({
+@@ -379,6 +379,11 @@ function AllowDirenvButton({
    const [state, setState] = useState<"idle" | "pending" | "allowed">(() =>
      allowedDirenvWarnings.has(warningId) ? "allowed" : "idle",
    );

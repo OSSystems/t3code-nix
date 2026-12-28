@@ -1,4 +1,4 @@
-From a34ffed622cfe51efab0e5f52aae0e604f1c7ba1 Mon Sep 17 00:00:00 2001
+From fcd421ce3ffd003e28245a7b95efbd0265fe09dc Mon Sep 17 00:00:00 2001
 From: Otavio Salvador <otavio@ossystems.tech>
 Date: Sun, 6 Dec 2026 09:06:39 -0300
 Subject: [PATCH 09/13] feat(mobile): ask to approve a project's .envrc and add
@@ -26,10 +26,10 @@ settings page gains the project's direnv and trust-changes settings.
  create mode 100644 apps/mobile/src/features/threads/ProjectEnvironmentBanner.tsx
 
 diff --git a/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx b/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx
-index 01a9a02989..529943aba3 100644
+index c3a24151e77..af71a519ffe 100644
 --- a/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx
 +++ b/apps/mobile/src/features/settings/SettingsServerControlsRouteScreen.tsx
-@@ -78,6 +78,8 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
+@@ -85,6 +85,8 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
      "branchNamingMode",
      "branchNamePrefix",
      "branchNameInstructions",
@@ -38,7 +38,7 @@ index 01a9a02989..529943aba3 100644
    ],
    maintenance: ["continueThreadsAfterServerUpdate"],
  };
-@@ -602,6 +604,24 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
+@@ -627,6 +629,24 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                      />
                    ))}
                  </SettingsSection>
@@ -64,10 +64,10 @@ index 01a9a02989..529943aba3 100644
                    key={targetsKey}
                    mode={uniform("branchNamingMode")}
 diff --git a/apps/mobile/src/features/threads/NewTaskDraftScreen.tsx b/apps/mobile/src/features/threads/NewTaskDraftScreen.tsx
-index 7108ff9b17..43a64271f9 100644
+index 16a85a00e71..2942b70425b 100644
 --- a/apps/mobile/src/features/threads/NewTaskDraftScreen.tsx
 +++ b/apps/mobile/src/features/threads/NewTaskDraftScreen.tsx
-@@ -71,6 +71,7 @@ import { projectEnvironment } from "../../state/projects";
+@@ -73,6 +73,7 @@ import { projectEnvironment } from "../../state/projects";
  import { sourceControlEnvironment } from "../../state/sourceControl";
  import { useAtomCommand } from "../../state/use-atom-command";
  import { ProjectCloneBanner } from "./ProjectCloneBanner";
@@ -75,7 +75,7 @@ index 7108ff9b17..43a64271f9 100644
  import {
    describeUnavailableModelSelection,
    isModelSelectionUnavailable,
-@@ -1003,6 +1004,14 @@ export function NewTaskDraftScreen(props: {
+@@ -1067,6 +1068,14 @@ export function NewTaskDraftScreen(props: {
  
    const draftControls = (viewportHeight: number) => (
      <View className="pb-1">
@@ -92,12 +92,12 @@ index 7108ff9b17..43a64271f9 100644
            <ProjectCloneBanner
 diff --git a/apps/mobile/src/features/threads/ProjectEnvironmentBanner.tsx b/apps/mobile/src/features/threads/ProjectEnvironmentBanner.tsx
 new file mode 100644
-index 0000000000..3c3b761050
+index 00000000000..e174cc6db7f
 --- /dev/null
 +++ b/apps/mobile/src/features/threads/ProjectEnvironmentBanner.tsx
 @@ -0,0 +1,155 @@
 +import { useAtomValue } from "@effect/atom-react";
-+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
++import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 +import { projectEnvironmentReview } from "@t3tools/client-runtime/state/projectEnvironment";
 +import { useGT } from "gt-react-native";
 +import { useState } from "react";
@@ -252,10 +252,10 @@ index 0000000000..3c3b761050
 +  );
 +}
 diff --git a/apps/mobile/src/features/threads/ThreadDetailScreen.tsx b/apps/mobile/src/features/threads/ThreadDetailScreen.tsx
-index 6eac0d2b96..e705209172 100644
+index 22ef28f9326..7ebbfb89c78 100644
 --- a/apps/mobile/src/features/threads/ThreadDetailScreen.tsx
 +++ b/apps/mobile/src/features/threads/ThreadDetailScreen.tsx
-@@ -221,6 +221,7 @@ import { PendingApprovalCard } from "./PendingApprovalCard";
+@@ -230,6 +230,7 @@ import { PendingApprovalCard } from "./PendingApprovalCard";
  import { ComposerErrorNotice } from "./ComposerErrorNotice";
  import { ManagedRuntimeModeNotice } from "./ManagedRuntimeModeNotice";
  import { FreshSessionNotice } from "./FreshSessionNotice";
@@ -263,7 +263,7 @@ index 6eac0d2b96..e705209172 100644
  import { ComposerFeedback } from "./ComposerFeedback";
  import { ComposerUsageLimits } from "./ComposerUsageLimits";
  import { PendingUserInputCard } from "./PendingUserInputCard";
-@@ -2096,6 +2097,12 @@ function ThreadDetailBody(
+@@ -2141,6 +2142,12 @@ function ThreadDetailBody(
                      {freshSessionAvailable ? (
                        <FreshSessionNotice threadKey={selectedThreadKey} />
                      ) : null}
@@ -277,13 +277,13 @@ index 6eac0d2b96..e705209172 100644
                        <ManagedRuntimeModeNotice
                          threadKey={selectedThreadKey}
 diff --git a/apps/mobile/src/i18n/translations/de.json b/apps/mobile/src/i18n/translations/de.json
-index b28dc0f24f..54cace7ab4 100644
+index 910fa0df22c..410cd10bbbf 100644
 --- a/apps/mobile/src/i18n/translations/de.json
 +++ b/apps/mobile/src/i18n/translations/de.json
-@@ -12351,6 +12351,10 @@
-   ],
-   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-   "3df28e6504fad0c4": "Verwende den Filter oben, um eine verbundene Umgebung auszuwählen.",
+@@ -6828,6 +6828,10 @@
+   "76533165ad41b82e": ["Speichern noch nicht möglich auf: ", ["environments"]],
+   "4f168b63675a02e1": "Agenten erhalten ihn nicht mehr über T3 Code.",
+   "fa08b2e229482baf": ["Er bleibt auf: ", ["environments"]],
 +  "7c8d82793c9916ec": "direnv environment",
 +  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
 +  "28254fe56cdb686f": "Trust .envrc changes",
@@ -291,10 +291,10 @@ index b28dc0f24f..54cace7ab4 100644
    "5debd2174f396089": "Ausgewählte Projekt-Checkouts verwenden unterschiedliche Werte",
    "2e07ac73a545eb58": "Ausgewählte Umgebungen verwenden unterschiedliche Werte",
    "3c65f5fcf5915911": "Gemischt",
-@@ -12832,6 +12836,14 @@
-     },
-     " wird geklont"
-   ],
+@@ -7089,6 +7093,14 @@
+   "d6b5637818cf8693": "Wähle alle zutreffenden Optionen aus",
+   "545e67cafc32dc6b": "Diese Verbindung kann keine Antworten absenden.",
+   "24072b0c95f5549b": [{ "i": 1, "v": "v" }, " wird geklont"],
 +  "7be214a3e91c1143": "Could not approve the .envrc",
 +  "c0d308d2cc4e2a6d": "The project's .envrc changed",
 +  "f0c8071f54e66695": "direnv environment found",
@@ -305,15 +305,15 @@ index b28dc0f24f..54cace7ab4 100644
 +  "0b5d59cd9c5a4d1c": "Approve change",
    "640735abeed14519": "Plan kopieren",
    "5775e5e751d0b204": "Gib einen Pfad relativ zum Arbeitsbereich des Threads ein. Eine bereits vorhandene Datei unter diesem Pfad wird ersetzt.",
-   "a4c719dc1000e7a4": [
+   "a4c719dc1000e7a4": [["modelDescription"], "-Subagent, ", ["statusLabel"], ". Er läuft eigenständig und kann keine Nachrichten empfangen."],
 diff --git a/apps/mobile/src/i18n/translations/en.json b/apps/mobile/src/i18n/translations/en.json
-index 51ca8aca7e..9a85a2f6d2 100644
+index 875dc59d551..0bfd4b3ac2f 100644
 --- a/apps/mobile/src/i18n/translations/en.json
 +++ b/apps/mobile/src/i18n/translations/en.json
-@@ -12122,6 +12122,10 @@
-   ],
-   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-   "3df28e6504fad0c4": "Use the filter above to select a connected environment.",
+@@ -6192,6 +6192,10 @@
+   "76533165ad41b82e": ["Can't save yet on: ", ["environments"]],
+   "4f168b63675a02e1": "Agents stop getting it from T3 Code.",
+   "fa08b2e229482baf": ["It stays on: ", ["environments"]],
 +  "7c8d82793c9916ec": "direnv environment",
 +  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
 +  "28254fe56cdb686f": "Trust .envrc changes",
@@ -321,10 +321,10 @@ index 51ca8aca7e..9a85a2f6d2 100644
    "5debd2174f396089": "Selected project checkouts use different values",
    "2e07ac73a545eb58": "Selected environments use different values",
    "3c65f5fcf5915911": "Mixed",
-@@ -12595,6 +12599,14 @@
-       "v": "v"
-     }
-   ],
+@@ -6453,6 +6457,14 @@
+   "d6b5637818cf8693": "Select all that apply",
+   "545e67cafc32dc6b": "This connection cannot submit answers.",
+   "24072b0c95f5549b": ["Cloning ", { "i": 1, "v": "v" }],
 +  "7be214a3e91c1143": "Could not approve the .envrc",
 +  "c0d308d2cc4e2a6d": "The project's .envrc changed",
 +  "f0c8071f54e66695": "direnv environment found",
@@ -335,15 +335,15 @@ index 51ca8aca7e..9a85a2f6d2 100644
 +  "0b5d59cd9c5a4d1c": "Approve change",
    "640735abeed14519": "Copy plan",
    "5775e5e751d0b204": "Enter a path relative to the thread's workspace. A file already at that path is replaced.",
-   "a4c719dc1000e7a4": [
+   "a4c719dc1000e7a4": [["modelDescription"], " subagent, ", ["statusLabel"], ". It runs on its own and cannot take messages."],
 diff --git a/apps/mobile/src/i18n/translations/es.json b/apps/mobile/src/i18n/translations/es.json
-index b41f5b00a9..6e88322e11 100644
+index 89b5519790f..ba2119f953d 100644
 --- a/apps/mobile/src/i18n/translations/es.json
 +++ b/apps/mobile/src/i18n/translations/es.json
-@@ -12327,6 +12327,10 @@
-   ],
-   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-   "3df28e6504fad0c4": "Usa el filtro de arriba para seleccionar un entorno conectado.",
+@@ -6674,6 +6674,10 @@
+   "76533165ad41b82e": ["Aún no se puede guardar en: ", ["environments"]],
+   "4f168b63675a02e1": "Los agentes dejan de recibirlo de T3 Code.",
+   "fa08b2e229482baf": ["Se mantiene en: ", ["environments"]],
 +  "7c8d82793c9916ec": "direnv environment",
 +  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
 +  "28254fe56cdb686f": "Trust .envrc changes",
@@ -351,10 +351,10 @@ index b41f5b00a9..6e88322e11 100644
    "5debd2174f396089": "Los checkouts de proyecto seleccionados usan valores distintos",
    "2e07ac73a545eb58": "Los entornos seleccionados usan valores distintos",
    "3c65f5fcf5915911": "Mixto",
-@@ -12806,6 +12810,14 @@
-       "v": "v"
-     }
-   ],
+@@ -6935,6 +6939,14 @@
+   "d6b5637818cf8693": "Selecciona todas las opciones que correspondan",
+   "545e67cafc32dc6b": "Esta conexión no puede enviar respuestas.",
+   "24072b0c95f5549b": ["Clonando ", { "i": 1, "v": "v" }],
 +  "7be214a3e91c1143": "Could not approve the .envrc",
 +  "c0d308d2cc4e2a6d": "The project's .envrc changed",
 +  "f0c8071f54e66695": "direnv environment found",
@@ -365,15 +365,15 @@ index b41f5b00a9..6e88322e11 100644
 +  "0b5d59cd9c5a4d1c": "Approve change",
    "640735abeed14519": "Copiar plan",
    "5775e5e751d0b204": "Introduce una ruta relativa al espacio de trabajo del hilo. Si ya hay un archivo en esa ruta, se reemplaza.",
-   "a4c719dc1000e7a4": [
+   "a4c719dc1000e7a4": ["Subagente ", ["modelDescription"], ", ", ["statusLabel"], ". Funciona por su cuenta y no acepta mensajes."],
 diff --git a/apps/mobile/src/i18n/translations/fr.json b/apps/mobile/src/i18n/translations/fr.json
-index 2758cc22c9..002012178f 100644
+index 2705297b398..c98058a95c1 100644
 --- a/apps/mobile/src/i18n/translations/fr.json
 +++ b/apps/mobile/src/i18n/translations/fr.json
-@@ -12377,6 +12377,10 @@
-   ],
-   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-   "3df28e6504fad0c4": "Utilisez le filtre ci-dessus pour sélectionner un environnement connecté.",
+@@ -6702,6 +6702,10 @@
+   "76533165ad41b82e": ["Enregistrement impossible pour l’instant sur : ", ["environments"]],
+   "4f168b63675a02e1": "Les agents ne le reçoivent plus de T3 Code.",
+   "fa08b2e229482baf": ["Il reste sur : ", ["environments"]],
 +  "7c8d82793c9916ec": "direnv environment",
 +  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
 +  "28254fe56cdb686f": "Trust .envrc changes",
@@ -381,10 +381,10 @@ index 2758cc22c9..002012178f 100644
    "5debd2174f396089": "Les checkouts de projet sélectionnés utilisent des valeurs différentes",
    "2e07ac73a545eb58": "Les environnements sélectionnés utilisent des valeurs différentes",
    "3c65f5fcf5915911": "Mixte",
-@@ -12853,6 +12857,14 @@
-       "v": "v"
-     }
-   ],
+@@ -6963,6 +6967,14 @@
+   "d6b5637818cf8693": "Sélectionnez toutes les réponses qui s’appliquent",
+   "545e67cafc32dc6b": "Cette connexion ne peut pas envoyer de réponses.",
+   "24072b0c95f5549b": ["Clonage de ", { "i": 1, "v": "v" }],
 +  "7be214a3e91c1143": "Could not approve the .envrc",
 +  "c0d308d2cc4e2a6d": "The project's .envrc changed",
 +  "f0c8071f54e66695": "direnv environment found",
@@ -395,15 +395,15 @@ index 2758cc22c9..002012178f 100644
 +  "0b5d59cd9c5a4d1c": "Approve change",
    "640735abeed14519": "Copier le plan",
    "5775e5e751d0b204": "Saisissez un chemin relatif à l’espace de travail du fil. Un fichier existant à ce chemin sera remplacé.",
-   "a4c719dc1000e7a4": [
+   "a4c719dc1000e7a4": ["Sous-agent ", ["modelDescription"], ", ", ["statusLabel"], ". Il travaille seul et ne peut pas recevoir de messages."],
 diff --git a/apps/mobile/src/i18n/translations/ja.json b/apps/mobile/src/i18n/translations/ja.json
-index a29954704d..0306c78a93 100644
+index 3f5b9cf8f68..d7d8a0a325a 100644
 --- a/apps/mobile/src/i18n/translations/ja.json
 +++ b/apps/mobile/src/i18n/translations/ja.json
-@@ -11672,6 +11672,10 @@
-   ],
-   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-   "3df28e6504fad0c4": "上のフィルターで接続済みの環境を選択してください。",
+@@ -6684,6 +6684,10 @@
+   "76533165ad41b82e": ["まだ保存できない環境: ", ["environments"]],
+   "4f168b63675a02e1": "エージェントが T3 Code 経由でこのサーバーを利用できなくなります。",
+   "fa08b2e229482baf": ["残る環境: ", ["environments"]],
 +  "7c8d82793c9916ec": "direnv environment",
 +  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
 +  "28254fe56cdb686f": "Trust .envrc changes",
@@ -411,10 +411,10 @@ index a29954704d..0306c78a93 100644
    "5debd2174f396089": "選択したプロジェクトのチェックアウトで値が異なります",
    "2e07ac73a545eb58": "選択した環境で値が異なります",
    "3c65f5fcf5915911": "混在",
-@@ -12141,6 +12145,14 @@
-     },
-     " をクローン中"
-   ],
+@@ -6945,6 +6949,14 @@
+   "d6b5637818cf8693": "当てはまるものをすべて選択してください",
+   "545e67cafc32dc6b": "この接続では回答を送信できません。",
+   "24072b0c95f5549b": [{ "i": 1, "v": "v" }, " をクローン中"],
 +  "7be214a3e91c1143": "Could not approve the .envrc",
 +  "c0d308d2cc4e2a6d": "The project's .envrc changed",
 +  "f0c8071f54e66695": "direnv environment found",
@@ -425,15 +425,15 @@ index a29954704d..0306c78a93 100644
 +  "0b5d59cd9c5a4d1c": "Approve change",
    "640735abeed14519": "プランをコピー",
    "5775e5e751d0b204": "スレッドのワークスペースからの相対パスを入力してください。そのパスに既存のファイルがある場合は置き換えられます。",
-   "a4c719dc1000e7a4": [
+   "a4c719dc1000e7a4": [["modelDescription"], " サブエージェント、", ["statusLabel"], "。単独で実行され、メッセージを受け付けません。"],
 diff --git a/apps/mobile/src/i18n/translations/ko.json b/apps/mobile/src/i18n/translations/ko.json
-index 2a60a41ad3..ac7623f3d5 100644
+index 460a1594169..68bd5dc7f67 100644
 --- a/apps/mobile/src/i18n/translations/ko.json
 +++ b/apps/mobile/src/i18n/translations/ko.json
-@@ -11578,6 +11578,10 @@
-   ],
-   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-   "3df28e6504fad0c4": "위 필터를 사용해 연결된 환경을 선택하세요.",
+@@ -5964,6 +5964,10 @@
+   "76533165ad41b82e": ["아직 저장할 수 없는 환경: ", ["environments"]],
+   "4f168b63675a02e1": "에이전트가 더 이상 T3 Code에서 받지 않습니다.",
+   "fa08b2e229482baf": ["유지되는 환경: ", ["environments"]],
 +  "7c8d82793c9916ec": "direnv environment",
 +  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
 +  "28254fe56cdb686f": "Trust .envrc changes",
@@ -441,10 +441,10 @@ index 2a60a41ad3..ac7623f3d5 100644
    "5debd2174f396089": "선택한 프로젝트 체크아웃의 값이 서로 다릅니다",
    "2e07ac73a545eb58": "선택한 환경의 값이 서로 다릅니다",
    "3c65f5fcf5915911": "혼합",
-@@ -12043,6 +12047,14 @@
-     },
-     " 복제 중"
-   ],
+@@ -6225,6 +6229,14 @@
+   "d6b5637818cf8693": "해당하는 항목을 모두 선택하세요",
+   "545e67cafc32dc6b": "이 연결로는 답변을 제출할 수 없습니다.",
+   "24072b0c95f5549b": [{ "i": 1, "v": "v" }, " 복제 중"],
 +  "7be214a3e91c1143": "Could not approve the .envrc",
 +  "c0d308d2cc4e2a6d": "The project's .envrc changed",
 +  "f0c8071f54e66695": "direnv environment found",
@@ -455,15 +455,15 @@ index 2a60a41ad3..ac7623f3d5 100644
 +  "0b5d59cd9c5a4d1c": "Approve change",
    "640735abeed14519": "계획 복사",
    "5775e5e751d0b204": "스레드 작업 영역 기준의 상대 경로를 입력하세요. 해당 경로에 이미 파일이 있으면 바뀝니다.",
-   "a4c719dc1000e7a4": [
+   "a4c719dc1000e7a4": [["modelDescription"], " 서브에이전트, ", ["statusLabel"], ". 독립적으로 실행되며 메시지를 받을 수 없습니다."],
 diff --git a/apps/mobile/src/i18n/translations/pl.json b/apps/mobile/src/i18n/translations/pl.json
-index e12f970db9..383a5bdb6c 100644
+index 590dfa7f2bf..f02de716a3a 100644
 --- a/apps/mobile/src/i18n/translations/pl.json
 +++ b/apps/mobile/src/i18n/translations/pl.json
-@@ -13344,6 +13344,10 @@
-   ],
-   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-   "3df28e6504fad0c4": "Użyj filtru powyżej, aby wybrać połączone środowisko.",
+@@ -7133,6 +7133,10 @@
+   "76533165ad41b82e": ["Nie można jeszcze zapisać w: ", ["environments"]],
+   "4f168b63675a02e1": "Agenci przestają go dostawać od T3 Code.",
+   "fa08b2e229482baf": ["Pozostaje w: ", ["environments"]],
 +  "7c8d82793c9916ec": "direnv environment",
 +  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
 +  "28254fe56cdb686f": "Trust .envrc changes",
@@ -471,10 +471,10 @@ index e12f970db9..383a5bdb6c 100644
    "5debd2174f396089": "Wybrane checkouty projektu używają różnych wartości",
    "2e07ac73a545eb58": "Wybrane środowiska używają różnych wartości",
    "3c65f5fcf5915911": "Mieszane",
-@@ -13823,6 +13827,14 @@
-       "v": "v"
-     }
-   ],
+@@ -7394,6 +7398,14 @@
+   "d6b5637818cf8693": "Zaznacz wszystkie pasujące odpowiedzi",
+   "545e67cafc32dc6b": "To połączenie nie może przesłać odpowiedzi.",
+   "24072b0c95f5549b": ["Klonowanie ", { "i": 1, "v": "v" }],
 +  "7be214a3e91c1143": "Could not approve the .envrc",
 +  "c0d308d2cc4e2a6d": "The project's .envrc changed",
 +  "f0c8071f54e66695": "direnv environment found",
@@ -485,15 +485,15 @@ index e12f970db9..383a5bdb6c 100644
 +  "0b5d59cd9c5a4d1c": "Approve change",
    "640735abeed14519": "Kopiuj plan",
    "5775e5e751d0b204": "Podaj ścieżkę względną względem obszaru roboczego wątku. Plik istniejący pod tą ścieżką zostanie zastąpiony.",
-   "a4c719dc1000e7a4": [
+   "a4c719dc1000e7a4": [["modelDescription"], " subagent, ", ["statusLabel"], ". Działa samodzielnie i nie może odbierać wiadomości."],
 diff --git a/apps/mobile/src/i18n/translations/pt-BR.json b/apps/mobile/src/i18n/translations/pt-BR.json
-index 0e2df27d3f..a47da0f153 100644
+index 6e0ef84f363..6ca37b1d609 100644
 --- a/apps/mobile/src/i18n/translations/pt-BR.json
 +++ b/apps/mobile/src/i18n/translations/pt-BR.json
-@@ -12310,6 +12310,10 @@
-   ],
-   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-   "3df28e6504fad0c4": "Use o filtro acima para selecionar um ambiente conectado.",
+@@ -6638,6 +6638,10 @@
+   "76533165ad41b82e": ["Ainda não é possível salvar em: ", ["environments"]],
+   "4f168b63675a02e1": "Os agentes deixam de recebê-lo do T3 Code.",
+   "fa08b2e229482baf": ["Continua em: ", ["environments"]],
 +  "7c8d82793c9916ec": "direnv environment",
 +  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
 +  "28254fe56cdb686f": "Trust .envrc changes",
@@ -501,10 +501,10 @@ index 0e2df27d3f..a47da0f153 100644
    "5debd2174f396089": "Os checkouts de projeto selecionados usam valores diferentes",
    "2e07ac73a545eb58": "Os ambientes selecionados usam valores diferentes",
    "3c65f5fcf5915911": "Misto",
-@@ -12790,6 +12794,14 @@
-       "v": "v"
-     }
-   ],
+@@ -6899,6 +6903,14 @@
+   "d6b5637818cf8693": "Selecione todas as opções aplicáveis",
+   "545e67cafc32dc6b": "Esta conexão não pode enviar respostas.",
+   "24072b0c95f5549b": ["Clonando ", { "i": 1, "v": "v" }],
 +  "7be214a3e91c1143": "Could not approve the .envrc",
 +  "c0d308d2cc4e2a6d": "The project's .envrc changed",
 +  "f0c8071f54e66695": "direnv environment found",
@@ -515,15 +515,15 @@ index 0e2df27d3f..a47da0f153 100644
 +  "0b5d59cd9c5a4d1c": "Approve change",
    "640735abeed14519": "Copiar plano",
    "5775e5e751d0b204": "Informe um caminho relativo ao workspace da thread. Um arquivo que já esteja nesse caminho será substituído.",
-   "a4c719dc1000e7a4": [
+   "a4c719dc1000e7a4": ["Subagente ", ["modelDescription"], ", ", ["statusLabel"], ". Ele roda por conta própria e não aceita mensagens."],
 diff --git a/apps/mobile/src/i18n/translations/ru.json b/apps/mobile/src/i18n/translations/ru.json
-index 10fb80ac66..4b6f9c43dc 100644
+index a060de7d051..d4aa9c07753 100644
 --- a/apps/mobile/src/i18n/translations/ru.json
 +++ b/apps/mobile/src/i18n/translations/ru.json
-@@ -13108,6 +13108,10 @@
-   ],
-   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-   "3df28e6504fad0c4": "Выберите подключённое окружение в фильтре выше.",
+@@ -6964,6 +6964,10 @@
+   "76533165ad41b82e": ["Пока нельзя сохранить в: ", ["environments"]],
+   "4f168b63675a02e1": "Агенты перестанут получать его от T3 Code.",
+   "fa08b2e229482baf": ["Останется в: ", ["environments"]],
 +  "7c8d82793c9916ec": "direnv environment",
 +  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
 +  "28254fe56cdb686f": "Trust .envrc changes",
@@ -531,10 +531,10 @@ index 10fb80ac66..4b6f9c43dc 100644
    "5debd2174f396089": "В выбранных копиях проекта разные значения",
    "2e07ac73a545eb58": "В выбранных окружениях разные значения",
    "3c65f5fcf5915911": "Разные",
-@@ -13596,6 +13600,14 @@
-       "v": "v"
-     }
-   ],
+@@ -7247,6 +7251,14 @@
+   "d6b5637818cf8693": "Выберите все подходящие варианты",
+   "545e67cafc32dc6b": "Это подключение не может отправлять ответы.",
+   "24072b0c95f5549b": ["Клонирование ", { "i": 1, "v": "v" }],
 +  "7be214a3e91c1143": "Could not approve the .envrc",
 +  "c0d308d2cc4e2a6d": "The project's .envrc changed",
 +  "f0c8071f54e66695": "direnv environment found",
@@ -545,15 +545,15 @@ index 10fb80ac66..4b6f9c43dc 100644
 +  "0b5d59cd9c5a4d1c": "Approve change",
    "640735abeed14519": "Копировать план",
    "5775e5e751d0b204": "Введите путь относительно рабочей области треда. Существующий файл по этому пути будет заменён.",
-   "a4c719dc1000e7a4": [
+   "a4c719dc1000e7a4": ["Субагент ", ["modelDescription"], ", ", ["statusLabel"], ". Работает самостоятельно и не принимает сообщения."],
 diff --git a/apps/mobile/src/i18n/translations/sv.json b/apps/mobile/src/i18n/translations/sv.json
-index d5a7404b7b..cfbb0fa971 100644
+index a986537a8e1..0d7615fddf4 100644
 --- a/apps/mobile/src/i18n/translations/sv.json
 +++ b/apps/mobile/src/i18n/translations/sv.json
-@@ -12217,6 +12217,10 @@
-   ],
-   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-   "3df28e6504fad0c4": "Använd filtret ovan för att välja en ansluten miljö.",
+@@ -6444,6 +6444,10 @@
+   "76533165ad41b82e": ["Kan inte spara än på: ", ["environments"]],
+   "4f168b63675a02e1": "Agenterna slutar få den från T3 Code.",
+   "fa08b2e229482baf": ["Den finns kvar på: ", ["environments"]],
 +  "7c8d82793c9916ec": "direnv environment",
 +  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
 +  "28254fe56cdb686f": "Trust .envrc changes",
@@ -561,10 +561,10 @@ index d5a7404b7b..cfbb0fa971 100644
    "5debd2174f396089": "Valda projektutcheckningar använder olika värden",
    "2e07ac73a545eb58": "Valda miljöer använder olika värden",
    "3c65f5fcf5915911": "Blandat",
-@@ -12693,6 +12697,14 @@
-       "v": "v"
-     }
-   ],
+@@ -6705,6 +6709,14 @@
+   "d6b5637818cf8693": "Välj alla som stämmer",
+   "545e67cafc32dc6b": "Den här anslutningen kan inte skicka svar.",
+   "24072b0c95f5549b": ["Klonar ", { "i": 1, "v": "v" }],
 +  "7be214a3e91c1143": "Could not approve the .envrc",
 +  "c0d308d2cc4e2a6d": "The project's .envrc changed",
 +  "f0c8071f54e66695": "direnv environment found",
@@ -575,15 +575,15 @@ index d5a7404b7b..cfbb0fa971 100644
 +  "0b5d59cd9c5a4d1c": "Approve change",
    "640735abeed14519": "Kopiera plan",
    "5775e5e751d0b204": "Ange en sökväg relativt trådens arbetsyta. En fil som redan finns på den sökvägen ersätts.",
-   "a4c719dc1000e7a4": [
+   "a4c719dc1000e7a4": ["Subagent ", ["modelDescription"], ", ", ["statusLabel"], ". Den körs på egen hand och kan inte ta emot meddelanden."],
 diff --git a/apps/mobile/src/i18n/translations/zh.json b/apps/mobile/src/i18n/translations/zh.json
-index 8381c69c3b..34e1c1b1ff 100644
+index 564deca27fb..3aec6cf5c0f 100644
 --- a/apps/mobile/src/i18n/translations/zh.json
 +++ b/apps/mobile/src/i18n/translations/zh.json
-@@ -11279,6 +11279,10 @@
-   ],
-   "9a37cdfacc43fef7": [["subtitle"], " ", ["reason"]],
-   "3df28e6504fad0c4": "使用上方的筛选选择一个已连接的环境。",
+@@ -5743,6 +5743,10 @@
+   "76533165ad41b82e": ["暂时无法保存到：", ["environments"]],
+   "4f168b63675a02e1": "智能体不再从 T3 Code 获取它。",
+   "fa08b2e229482baf": ["保留在：", ["environments"]],
 +  "7c8d82793c9916ec": "direnv environment",
 +  "a7416737a3f8b72b": "Load the project's .envrc for agents and worktree setup scripts. T3 Code asks before loading each new .envrc.",
 +  "28254fe56cdb686f": "Trust .envrc changes",
@@ -591,10 +591,10 @@ index 8381c69c3b..34e1c1b1ff 100644
    "5debd2174f396089": "所选项目工作副本使用的值不同",
    "2e07ac73a545eb58": "所选环境使用的值不同",
    "3c65f5fcf5915911": "各不相同",
-@@ -11742,6 +11746,14 @@
-       "v": "v"
-     }
-   ],
+@@ -6004,6 +6008,14 @@
+   "d6b5637818cf8693": "请选择所有适用项",
+   "545e67cafc32dc6b": "此连接无法提交答案。",
+   "24072b0c95f5549b": ["正在克隆 ", { "i": 1, "v": "v" }],
 +  "7be214a3e91c1143": "Could not approve the .envrc",
 +  "c0d308d2cc4e2a6d": "The project's .envrc changed",
 +  "f0c8071f54e66695": "direnv environment found",
@@ -605,7 +605,7 @@ index 8381c69c3b..34e1c1b1ff 100644
 +  "0b5d59cd9c5a4d1c": "Approve change",
    "640735abeed14519": "复制计划",
    "5775e5e751d0b204": "输入相对于会话工作区的路径。该路径下已有的文件将被替换。",
-   "a4c719dc1000e7a4": [
+   "a4c719dc1000e7a4": [["modelDescription"], " 子智能体，", ["statusLabel"], "。它独立运行，无法接收消息。"],
 -- 
 2.56.1
 
