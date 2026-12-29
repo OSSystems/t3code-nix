@@ -63,6 +63,8 @@ let
     ./patches/0011-feat-server-Git-hooks-start-with-the-project-s-diren.patch
     ./patches/0012-feat-choose-the-flake-dev-shell-a-project-s-direnv-e.patch
     ./patches/0013-fix-server-agents-get-the-.envrc-PATH-after-the-serv.patch
+    # workbench-nix sets the policy this adds: its VMs grow after an agent starts.
+    ./patches/0014-feat-server-the-host-can-manage-the-agents-memory.patch
   ];
 
   captureHelpers = lib.genAttrs [ "kde" "hyprland" ] (
